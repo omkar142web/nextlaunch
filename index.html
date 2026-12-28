@@ -755,6 +755,51 @@ textarea {
   background: rgba(74,222,128,.04);
 }
 
+.download-bat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 13px;
+  border: 1px solid #1f3d4d;
+  border-radius: 10px;
+  background: rgba(34,211,238,.04);
+  color: #7dd3fc;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .4px;
+  cursor: pointer;
+  transition: border-color .2s, color .2s, background .2s, transform .2s, box-shadow .2s;
+}
+
+.download-bat svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.download-bat:hover {
+  border-color: var(--cyan);
+  background: rgba(34,211,238,.09);
+  color: #cffafe;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(34,211,238,.12);
+}
+
+.download-bat:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.download-bat:focus-visible {
+  outline: none;
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(34,211,238,.15);
+}
+
 .status {
   text-align: center;
   font-size: 11px;
@@ -992,6 +1037,15 @@ textarea {
         <span id="copyText">COPY COMMAND TO CLIPBOARD</span>
       </button>
 
+      <button class="download-bat" id="downloadBat" type="button" title="Generate and download command-forge.bat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v12"/>
+          <path d="M7 10l5 5 5-5"/>
+          <path d="M5 21h14"/>
+        </svg>
+        <span>GENERATE BAT FILE</span>
+      </button>
+
       <div class="status" id="status">
         Ready to generate your launch command.
       </div>
@@ -1094,6 +1148,7 @@ const urlList = document.getElementById("urlList");
 const urlEmpty = document.getElementById("urlEmpty");
 const addUrl = document.getElementById("addUrl");
 const urlItemTemplate = document.getElementById("urlItemTemplate");
+const downloadBat = document.getElementById("downloadBat");
 
 browser.addEventListener("change", () => {
   path.value = paths[browser.value];
@@ -1178,7 +1233,7 @@ function needsCaretEscaping(command) {
   return !quoted;
 }
 
-function quoteCmdCommand(command) {
+function quoteCmdCommand(command, { forBatch = false } = {}) {
   if (!needsCaretEscaping(command)) {
     return `"${command}"`;
   }
@@ -1195,7 +1250,11 @@ function quoteCmdCommand(command) {
       // escaped `!` there and three carets outside quotes so the literal
       // `!` survives the parent CMD even with delayed expansion enabled.
       escaped += quoted ? "^!" : "^^^!";
-    } else if ("^&|<>()%".includes(char)) {
+    } else if (char === "%") {
+      // Batch files collapse `%%` to a literal `%` handed to the child CMD,
+      // while an interactive parent needs a caret to avoid expanding it.
+      escaped += forBatch ? "%%" : "^%";
+    } else if ("^&|<>()".includes(char)) {
       escaped += `^${char}`;
     } else {
       escaped += char;
@@ -1203,6 +1262,60 @@ function quoteCmdCommand(command) {
   }
 
   return `^"${escaped}^"`;
+}
+
+function getValidationMessage(executable, urls, commands) {
+  const needsBrowser = urls.length > 0;
+
+  if (needsBrowser && !executable) {
+    return "Enter an executable path to generate a command.";
+  }
+
+  if (!needsBrowser && commands.length === 0) {
+    return !executable
+      ? "Enter an executable path and at least one destination URL."
+      : "Add at least one destination URL or enable a CMD process.";
+  }
+
+  return "";
+}
+
+function getBrowserArgs(urls, { forBatch = false } = {}) {
+  const escape = value => forBatch ? value.replace(/%/g, "%%") : value;
+
+  return [
+    mode.value,
+    newWindow.checked ? "--new-window" : "",
+    ...urls.map(url => `"${escape(url.replace(/"/g, ""))}"`)
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function getLaunchParts(executable, urls, commands, { forBatch = false } = {}) {
+  // Each command gets its own `start` + `cmd /k` window. `start` returns
+  // immediately and `&` (or the next batch line) continues unconditionally,
+  // so no process blocks another command or the browser launch.
+  const launchParts = commands.map(
+    (command, index) =>
+      `start "CMD ${index + 1}" cmd /k ${quoteCmdCommand(command, { forBatch })}`
+  );
+
+  if (urls.length) {
+    const safeExecutable = forBatch ? executable.replace(/%/g, "%%") : executable;
+    launchParts.push(`start "" "${safeExecutable}" ${getBrowserArgs(urls, { forBatch })}`);
+  }
+
+  return launchParts;
+}
+
+function buildBatScript(executable, urls, commands) {
+  const lines = [
+    "@echo off",
+    ...getLaunchParts(executable, urls, commands, { forBatch: true })
+  ];
+
+  return `${lines.join("\r\n")}\r\n`;
 }
 
 function generate() {
@@ -1214,44 +1327,57 @@ function generate() {
   urlCount.textContent = `${targetCount} TARGET${targetCount === 1 ? "" : "S"}`;
   cmdCount.textContent = `${commands.length} ENABLED`;
 
-  if (!executable || !urls.length) {
+  const validationMessage = getValidationMessage(executable, urls, commands);
+
+  if (validationMessage) {
     output.value = "";
     terminalStatus.textContent = "● WAITING";
-    status.textContent = !executable && !urls.length
-      ? "Enter an executable path and at least one destination URL."
-      : !executable
-        ? "Enter an executable path to generate a command."
-        : "Add at least one destination URL to generate a command.";
+    status.textContent = validationMessage;
     return;
   }
 
-  const args = [
-    mode.value,
-    newWindow.checked ? "--new-window" : "",
-    ...urls.map(url => `"${url.replace(/"/g, "")}"`)
-  ]
-    .filter(Boolean)
-    .join(" ");
+  output.value = getLaunchParts(executable, urls, commands).join(" & ");
 
-  // Each command gets its own `start` + `cmd /k` window. `start` returns
-  // immediately and `&` continues unconditionally, so no process blocks
-  // another command or the browser launch.
-  const launchParts = commands.map(
-    (command, index) => `start "CMD ${index + 1}" cmd /k ${quoteCmdCommand(command)}`
-  );
-
-  launchParts.push(`start "" "${executable}" ${args}`);
-
-  output.value = launchParts.join(" & ");
+  const summary = [];
+  if (urls.length) summary.push(`${urls.length} destination(s)`);
+  if (commands.length) {
+    summary.push(`${commands.length} CMD process${commands.length === 1 ? "" : "es"}`);
+  }
 
   terminalStatus.textContent = "● GENERATED";
-  status.textContent = `Command generated successfully · ${urls.length} destination(s)${
-    commands.length
-      ? ` · ${commands.length} CMD process${commands.length === 1 ? "" : "es"}`
-      : ""
-  }`;
+  status.textContent = `Command generated successfully · ${summary.join(" · ")}`;
   copyText.textContent = "COPY COMMAND TO CLIPBOARD";
   copyIcon.textContent = "▣";
+}
+
+function downloadBatFile() {
+  const executable = path.value.trim();
+  const urls = getUrls();
+  const commands = getActiveCommands();
+  const validationMessage = getValidationMessage(executable, urls, commands);
+
+  if (validationMessage) {
+    output.value = "";
+    terminalStatus.textContent = "● WAITING";
+    status.textContent = validationMessage;
+    return;
+  }
+
+  const script = buildBatScript(executable, urls, commands);
+  const blob = new Blob([script], { type: "application/bat" });
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = objectUrl;
+  link.download = "command-forge.bat";
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+
+  status.textContent = "BAT file generated successfully · Ready to launch";
 }
 
 async function copyCommand() {
@@ -1373,6 +1499,7 @@ urlList.addEventListener("click", event => {
 
 document.getElementById("generate").addEventListener("click", generate);
 document.getElementById("copy").addEventListener("click", copyCommand);
+downloadBat.addEventListener("click", downloadBatFile);
 
 [path, mode, newWindow].forEach(element => {
   element.addEventListener("input", generate);
