@@ -257,11 +257,6 @@ textarea {
   line-height: 1.8;
 }
 
-#urls {
-  min-height: 155px;
-  color: #a5b4fc;
-}
-
 .input-wrap {
   position: relative;
 }
@@ -428,7 +423,8 @@ textarea {
   background: rgba(248,113,113,.08);
 }
 
-.cmd-empty {
+.cmd-empty,
+.url-empty {
   padding: 13px 14px;
   border: 1px dashed var(--border);
   border-radius: 10px;
@@ -438,7 +434,8 @@ textarea {
   text-align: center;
 }
 
-.cmd-empty[hidden] {
+.cmd-empty[hidden],
+.url-empty[hidden] {
   display: none;
 }
 
@@ -466,6 +463,115 @@ textarea {
 
 .add-command:active {
   transform: translateY(1px);
+}
+
+/* Target destinations */
+
+.url-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.url-list:empty {
+  display: none;
+}
+
+.url-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #0c1019;
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+
+.url-row:hover {
+  border-color: #3a4560;
+}
+
+.url-row:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(139,92,246,.1);
+}
+
+.url-row.is-entering {
+  animation: url-row-in .22s ease-out;
+}
+
+@keyframes url-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.url-input {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #a5b4fc;
+  font-size: 12px;
+}
+
+.url-input:hover,
+.url-input:focus {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.url-input::placeholder {
+  color: #566176;
+}
+
+.url-remove {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  transition: color .2s, background .2s, border-color .2s;
+}
+
+.url-remove svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+}
+
+.url-remove:hover {
+  border-color: rgba(248,113,113,.25);
+  background: rgba(248,113,113,.08);
+  color: #f87171;
+}
+
+.url-add {
+  border-color: #2c4454;
+  background: rgba(34,211,238,.035);
+  color: #a5f3fc;
+}
+
+.url-add:hover {
+  border-color: var(--cyan);
+  background: rgba(34,211,238,.08);
+  color: #cffafe;
 }
 
 /* Generate button */
@@ -671,6 +777,7 @@ textarea {
   *::before,
   *::after {
     transition: none !important;
+    animation: none !important;
   }
 }
 </style>
@@ -798,21 +905,22 @@ textarea {
 
       <div class="section">
         <div class="label-row">
-          <label for="urls">Target destinations</label>
+          <span class="section-heading">Target destinations</span>
           <span class="hint" id="urlCount">4 TARGETS</span>
         </div>
 
-        <textarea
-          id="urls"
-          rows="6"
-          spellcheck="false"
-        >https://claude.ai
-https://chatgpt.com
-https://sharinginformation.onrender.com
-http://127.0.0.1:5500/</textarea>
+        <div class="url-list" id="urlList"></div>
+
+        <div class="url-empty" id="urlEmpty" hidden>
+          No destinations yet. Add one to launch it with your browser.
+        </div>
+
+        <button type="button" class="add-command url-add" id="addUrl">
+          + Add Destination
+        </button>
 
         <div class="hint" style="margin-top:9px">
-          One URL per line · Empty lines are ignored
+          Each destination opens in the browser · Empty rows are ignored
         </div>
       </div>
 
@@ -887,6 +995,29 @@ http://127.0.0.1:5500/</textarea>
   </div>
 </template>
 
+<template id="urlItemTemplate">
+  <div class="url-row">
+    <input
+      type="text"
+      class="url-input"
+      placeholder="https://example.com"
+      spellcheck="false"
+      autocomplete="off"
+      inputmode="url"
+      aria-label="Destination URL"
+    >
+
+    <button type="button" class="url-remove" title="Delete destination" aria-label="Delete destination">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 6h18"/>
+        <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+        <path d="M10 11v6M14 11v6"/>
+      </svg>
+    </button>
+  </div>
+</template>
+
 <script>
 const paths = {
   brave: "C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
@@ -894,10 +1025,16 @@ const paths = {
   edge: "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
 };
 
+const defaultUrls = [
+  "https://claude.ai",
+  "https://chatgpt.com",
+  "https://sharinginformation.onrender.com",
+  "http://127.0.0.1:5500/"
+];
+
 const browser = document.getElementById("browser");
 const path = document.getElementById("path");
 const mode = document.getElementById("mode");
-const urlsInput = document.getElementById("urls");
 const newWindow = document.getElementById("newWindow");
 const output = document.getElementById("output");
 const status = document.getElementById("status");
@@ -910,6 +1047,10 @@ const cmdEmpty = document.getElementById("cmdEmpty");
 const cmdCount = document.getElementById("cmdCount");
 const addCommand = document.getElementById("addCommand");
 const cmdItemTemplate = document.getElementById("cmdItemTemplate");
+const urlList = document.getElementById("urlList");
+const urlEmpty = document.getElementById("urlEmpty");
+const addUrl = document.getElementById("addUrl");
+const urlItemTemplate = document.getElementById("urlItemTemplate");
 
 browser.addEventListener("change", () => {
   path.value = paths[browser.value];
@@ -917,10 +1058,29 @@ browser.addEventListener("change", () => {
 });
 
 function getUrls() {
-  return urlsInput.value
-    .split(/\r?\n/)
-    .map(url => url.trim())
+  return Array.from(urlList.querySelectorAll(".url-input"))
+    .map(input => input.value.trim())
     .filter(Boolean);
+}
+
+function updateUrlEmptyState() {
+  urlEmpty.hidden = urlList.children.length > 0;
+}
+
+function addUrlRow(value = "", { focus = true, animate = false } = {}) {
+  const row = urlItemTemplate.content.firstElementChild.cloneNode(true);
+  const input = row.querySelector(".url-input");
+  input.value = value;
+
+  if (animate) {
+    row.classList.add("is-entering");
+    setTimeout(() => row.classList.remove("is-entering"), 260);
+  }
+
+  urlList.appendChild(row);
+  updateUrlEmptyState();
+  generate();
+  if (focus) input.focus();
 }
 
 function getActiveCommands() {
@@ -982,15 +1142,20 @@ function quoteCmdCommand(command) {
 function generate() {
   const executable = path.value.trim();
   const urls = getUrls();
+  const targetCount = urlList.children.length;
   const commands = getActiveCommands();
 
-  urlCount.textContent = `${urls.length} TARGET${urls.length === 1 ? "" : "S"}`;
+  urlCount.textContent = `${targetCount} TARGET${targetCount === 1 ? "" : "S"}`;
   cmdCount.textContent = `${commands.length} ENABLED`;
 
   if (!executable || !urls.length) {
     output.value = "";
     terminalStatus.textContent = "● WAITING";
-    status.textContent = "Enter an executable path and at least one URL.";
+    status.textContent = !executable && !urls.length
+      ? "Enter an executable path and at least one destination URL."
+      : !executable
+        ? "Enter an executable path to generate a command."
+        : "Add at least one destination URL to generate a command.";
     return;
   }
 
@@ -1080,14 +1245,36 @@ function addCommandRow() {
 }
 
 addCommand.addEventListener("click", addCommandRow);
+addUrl.addEventListener("click", () => addUrlRow("", { focus: true, animate: true }));
+
+urlList.addEventListener("input", event => {
+  if (event.target.classList.contains("url-input")) {
+    generate();
+  }
+});
+
+urlList.addEventListener("click", event => {
+  const removeButton = event.target.closest(".url-remove");
+  if (!removeButton) return;
+
+  const row = removeButton.closest(".url-row");
+  if (!row) return;
+
+  row.remove();
+  updateUrlEmptyState();
+  generate();
+  addUrl.focus();
+});
 
 document.getElementById("generate").addEventListener("click", generate);
 document.getElementById("copy").addEventListener("click", copyCommand);
 
-[path, mode, urlsInput, newWindow].forEach(element => {
+[path, mode, newWindow].forEach(element => {
   element.addEventListener("input", generate);
   element.addEventListener("change", generate);
 });
+
+defaultUrls.forEach(url => addUrlRow(url, { focus: false }));
 
 generate();
 </script>
