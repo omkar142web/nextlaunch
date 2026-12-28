@@ -1,0 +1,832 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Command Forge</title>
+
+<style>
+:root {
+  --bg: #080a10;
+  --panel: #10141e;
+  --panel-2: #0b0f18;
+  --border: #252c3b;
+  --text: #e8edf7;
+  --muted: #7f8ba3;
+  --accent: #8b5cf6;
+  --cyan: #22d3ee;
+  --green: #4ade80;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 50px 20px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", Arial, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Background atmosphere */
+
+body::before {
+  content: "";
+  position: fixed;
+  width: 600px;
+  height: 600px;
+  top: -250px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    circle,
+    rgba(139, 92, 246, .15),
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: linear-gradient(
+    rgba(255,255,255,.018) 1px,
+    transparent 1px
+  ),
+  linear-gradient(
+    90deg,
+    rgba(255,255,255,.018) 1px,
+    transparent 1px
+  );
+  background-size: 40px 40px;
+  mask-image: linear-gradient(to bottom, black, transparent 80%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.container {
+  max-width: 760px;
+  margin: auto;
+}
+
+/* Header */
+
+.header {
+  margin-bottom: 30px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 25px;
+}
+
+.logo {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #8b5cf6, #4f46e5);
+  box-shadow: 0 0 25px rgba(139,92,246,.25);
+  font-size: 22px;
+}
+
+.brand-name {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.brand-sub {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 4px;
+  letter-spacing: 1px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border: 1px solid rgba(34,211,238,.2);
+  background: rgba(34,211,238,.05);
+  color: var(--cyan);
+  border-radius: 30px;
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  margin-bottom: 15px;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  background: var(--green);
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--green);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(30px, 5vw, 46px);
+  letter-spacing: -1.8px;
+  font-weight: 800;
+}
+
+h1 span {
+  background: linear-gradient(90deg, #a78bfa, #22d3ee);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.description {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* Main panel */
+
+.panel {
+  border: 1px solid var(--border);
+  background: rgba(16,20,30,.94);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 25px 80px rgba(0,0,0,.35);
+}
+
+.panel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 17px 22px;
+  border-bottom: 1px solid var(--border);
+  background: #0d111a;
+}
+
+.panel-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+}
+
+.panel-meta {
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+
+.panel-body {
+  padding: 25px;
+}
+
+/* Sections */
+
+.section {
+  margin-bottom: 25px;
+}
+
+.section:last-child {
+  margin-bottom: 0;
+}
+
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.hint {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 13px 14px;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid #293244;
+  border-radius: 10px;
+  font: 13px "Consolas", monospace;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: #414b62;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(139,92,246,.1);
+}
+
+select {
+  cursor: pointer;
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.8;
+}
+
+#urls {
+  min-height: 155px;
+  color: #a5b4fc;
+}
+
+.input-wrap {
+  position: relative;
+}
+
+.input-wrap input {
+  padding-right: 45px;
+}
+
+.input-icon {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 15px;
+  opacity: .6;
+}
+
+/* Grid */
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+/* Toggle */
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #0c1019;
+}
+
+.toggle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.toggle-title {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.toggle-desc {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.switch {
+  position: relative;
+  width: 42px;
+  height: 23px;
+  flex-shrink: 0;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  border-radius: 30px;
+  background: #293244;
+  transition: .2s;
+}
+
+.slider::before {
+  content: "";
+  position: absolute;
+  width: 17px;
+  height: 17px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: #a1aab9;
+  transition: .2s;
+}
+
+.switch input:checked + .slider {
+  background: #6d4bd1;
+}
+
+.switch input:checked + .slider::before {
+  transform: translateX(19px);
+  background: white;
+}
+
+/* Generate button */
+
+.generate {
+  position: relative;
+  width: 100%;
+  padding: 15px;
+  border: 1px solid #8b5cf6;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #7c3aed, #4f46e5);
+  color: white;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .7px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform .2s, box-shadow .2s;
+}
+
+.generate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255,255,255,.16),
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  transition: transform .6s;
+}
+
+.generate:hover::before {
+  transform: translateX(100%);
+}
+
+.generate:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px rgba(124,58,237,.25);
+}
+
+.generate:active {
+  transform: translateY(0);
+}
+
+/* Terminal */
+
+.output-section {
+  margin-top: 30px;
+  border: 1px solid #263444;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #080c13;
+}
+
+.terminal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 16px;
+  border-bottom: 1px solid #202a37;
+  background: #0d121b;
+}
+
+.terminal-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.terminal-dots {
+  display: flex;
+  gap: 5px;
+}
+
+.terminal-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.terminal-dots span:nth-child(1) {
+  background: #f87171;
+}
+
+.terminal-dots span:nth-child(2) {
+  background: #fbbf24;
+}
+
+.terminal-dots span:nth-child(3) {
+  background: #4ade80;
+}
+
+.terminal-label {
+  font-size: 10px;
+  color: #9ca3af;
+  letter-spacing: 1px;
+}
+
+.terminal-status {
+  color: var(--green);
+  font-size: 10px;
+}
+
+.output {
+  display: block;
+  min-height: 130px;
+  padding: 18px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #86efac;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.output:focus {
+  box-shadow: none;
+}
+
+.copy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 13px;
+  border: 1px solid #263444;
+  border-radius: 10px;
+  background: #111722;
+  color: #d1d9e6;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.copy:hover {
+  border-color: #4ade80;
+  color: #4ade80;
+  background: rgba(74,222,128,.04);
+}
+
+.status {
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 15px;
+  min-height: 15px;
+}
+
+/* Footer */
+
+.footer {
+  margin-top: 20px;
+  display: flex;
+  justify-content: space-between;
+  color: #58647a;
+  font-size: 10px;
+  letter-spacing: .5px;
+}
+
+/* Mobile */
+
+@media (max-width: 560px) {
+  body {
+    padding: 25px 12px;
+  }
+
+  .panel-body {
+    padding: 18px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .header {
+    margin-bottom: 22px;
+  }
+
+  .panel-top {
+    padding: 15px 18px;
+  }
+
+  .footer {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <header class="header">
+
+    <div class="brand">
+      <div class="logo">⚡</div>
+      <div>
+        <div class="brand-name">COMMAND FORGE</div>
+        <div class="brand-sub">BROWSER AUTOMATION TOOLKIT</div>
+      </div>
+    </div>
+
+    <div class="badge">
+      <span class="dot"></span>
+      Local command builder
+    </div>
+
+    <h1>Launch smarter.<br><span>Launch faster.</span></h1>
+
+    <p class="description">
+      Configure your browser, load multiple destinations, and forge
+      a ready-to-execute Windows command.
+    </p>
+
+  </header>
+
+  <main class="panel">
+
+    <div class="panel-top">
+      <div class="panel-title">LAUNCH CONFIGURATION</div>
+      <div class="panel-meta">CMD / WINDOWS</div>
+    </div>
+
+    <div class="panel-body">
+
+      <div class="section">
+        <div class="label-row">
+          <label for="browser">Browser engine</label>
+          <span class="hint">01 / SELECT</span>
+        </div>
+
+        <select id="browser">
+          <option value="brave">Brave Browser</option>
+          <option value="chrome">Google Chrome</option>
+          <option value="edge">Microsoft Edge</option>
+        </select>
+      </div>
+
+      <div class="section">
+        <div class="label-row">
+          <label for="path">Executable location</label>
+          <span class="hint">02 / PATH</span>
+        </div>
+
+        <div class="input-wrap">
+          <input
+            id="path"
+            spellcheck="false"
+            value="C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"
+          >
+          <span class="input-icon">⌘</span>
+        </div>
+      </div>
+
+      <div class="grid">
+
+        <div class="section">
+          <div class="label-row">
+            <label for="mode">Privacy mode</label>
+          </div>
+
+          <select id="mode">
+            <option value="--incognito">Incognito</option>
+            <option value="">Normal browsing</option>
+          </select>
+        </div>
+
+        <div class="section">
+          <div class="label-row">
+            <label for="newWindow">Window behavior</label>
+          </div>
+
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <span class="toggle-title">New window</span>
+              <span class="toggle-desc">Separate browser session window</span>
+            </div>
+
+            <label class="switch">
+              <input type="checkbox" id="newWindow" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="section">
+        <div class="label-row">
+          <label for="urls">Target destinations</label>
+          <span class="hint" id="urlCount">4 TARGETS</span>
+        </div>
+
+        <textarea
+          id="urls"
+          rows="6"
+          spellcheck="false"
+        >https://claude.ai
+https://chatgpt.com
+https://sharinginformation.onrender.com
+http://127.0.0.1:5500/</textarea>
+
+        <div class="hint" style="margin-top:9px">
+          One URL per line · Empty lines are ignored
+        </div>
+      </div>
+
+      <button class="generate" id="generate">
+        ⚡ &nbsp; FORGE LAUNCH COMMAND
+      </button>
+
+      <div class="output-section">
+
+        <div class="terminal-top">
+          <div class="terminal-left">
+            <div class="terminal-dots">
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+            <span class="terminal-label">COMMAND OUTPUT</span>
+          </div>
+
+          <span class="terminal-status" id="terminalStatus">
+            ● READY
+          </span>
+        </div>
+
+        <textarea
+          id="output"
+          class="output"
+          readonly
+          spellcheck="false"
+          placeholder="Your generated command will appear here..."
+        ></textarea>
+
+      </div>
+
+      <button class="copy" id="copy">
+        <span id="copyIcon">▣</span>
+        <span id="copyText">COPY COMMAND TO CLIPBOARD</span>
+      </button>
+
+      <div class="status" id="status">
+        Ready to generate your launch command.
+      </div>
+
+    </div>
+
+  </main>
+
+  <footer class="footer">
+    <span>COMMAND FORGE // V1.0</span>
+    <span>BUILT FOR WINDOWS CMD</span>
+  </footer>
+
+</div>
+
+<script>
+const paths = {
+  brave: "C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+  chrome: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  edge: "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+};
+
+const browser = document.getElementById("browser");
+const path = document.getElementById("path");
+const mode = document.getElementById("mode");
+const urlsInput = document.getElementById("urls");
+const newWindow = document.getElementById("newWindow");
+const output = document.getElementById("output");
+const status = document.getElementById("status");
+const terminalStatus = document.getElementById("terminalStatus");
+const urlCount = document.getElementById("urlCount");
+const copyText = document.getElementById("copyText");
+const copyIcon = document.getElementById("copyIcon");
+
+browser.addEventListener("change", () => {
+  path.value = paths[browser.value];
+  generate();
+});
+
+function getUrls() {
+  return urlsInput.value
+    .split(/\r?\n/)
+    .map(url => url.trim())
+    .filter(Boolean);
+}
+
+function generate() {
+  const executable = path.value.trim();
+  const urls = getUrls();
+
+  urlCount.textContent = `${urls.length} TARGET${urls.length === 1 ? "" : "S"}`;
+
+  if (!executable || !urls.length) {
+    output.value = "";
+    terminalStatus.textContent = "● WAITING";
+    status.textContent = "Enter an executable path and at least one URL.";
+    return;
+  }
+
+  const args = [
+    mode.value,
+    newWindow.checked ? "--new-window" : "",
+    ...urls.map(url => `"${url.replace(/"/g, "")}"`)
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  output.value = `start "" "${executable}" ${args}`;
+
+  terminalStatus.textContent = "● GENERATED";
+  status.textContent = `Command generated successfully · ${urls.length} destination(s)`;
+  copyText.textContent = "COPY COMMAND TO CLIPBOARD";
+  copyIcon.textContent = "▣";
+}
+
+async function copyCommand() {
+  if (!output.value) {
+    generate();
+  }
+
+  if (!output.value) return;
+
+  try {
+    await navigator.clipboard.writeText(output.value);
+  } catch {
+    output.focus();
+    output.select();
+
+    const copied = document.execCommand("copy");
+
+    if (!copied) {
+      status.textContent = "Copy failed. Select and copy the command manually.";
+      return;
+    }
+  }
+
+  copyIcon.textContent = "✓";
+  copyText.textContent = "COMMAND COPIED SUCCESSFULLY";
+  status.textContent = "Paste directly into Windows CMD.";
+}
+
+document.getElementById("generate").addEventListener("click", generate);
+document.getElementById("copy").addEventListener("click", copyCommand);
+
+[path, mode, urlsInput, newWindow].forEach(element => {
+  element.addEventListener("input", generate);
+  element.addEventListener("change", generate);
+});
+
+generate();
+</script>
+
+</body>
+</html>
