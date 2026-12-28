@@ -358,6 +358,116 @@ textarea {
   background: white;
 }
 
+/* Additional CMD processes */
+
+.section-heading {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.cmd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cmd-list:empty {
+  display: none;
+}
+
+.cmd-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #0c1019;
+  transition: border-color .2s;
+}
+
+.cmd-item:focus-within {
+  border-color: #3a4560;
+}
+
+.cmd-item.is-disabled .cmd-input {
+  opacity: .45;
+}
+
+.cmd-input {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.cmd-remove {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #293244;
+  border-radius: 8px;
+  background: #0b0f18;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color .2s, color .2s, background .2s;
+}
+
+.cmd-remove:hover {
+  border-color: rgba(248,113,113,.5);
+  color: #f87171;
+  background: rgba(248,113,113,.08);
+}
+
+.cmd-empty {
+  padding: 13px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.cmd-empty[hidden] {
+  display: none;
+}
+
+.add-command {
+  width: 100%;
+  margin-top: 10px;
+  padding: 11px 14px;
+  border: 1px dashed #33405a;
+  border-radius: 10px;
+  background: rgba(139,92,246,.04);
+  color: #c4b5fd;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .4px;
+  cursor: pointer;
+  transition: border-color .2s, color .2s, background .2s, transform .2s;
+}
+
+.add-command:hover {
+  border-color: var(--accent);
+  color: #ddd6fe;
+  background: rgba(139,92,246,.1);
+}
+
+.add-command:active {
+  transform: translateY(1px);
+}
+
 /* Generate button */
 
 .generate {
@@ -545,6 +655,11 @@ textarea {
     padding: 15px 18px;
   }
 
+  .cmd-item {
+    gap: 8px;
+    padding: 8px;
+  }
+
   .footer {
     gap: 10px;
     flex-wrap: wrap;
@@ -662,6 +777,27 @@ textarea {
 
       <div class="section">
         <div class="label-row">
+          <span class="section-heading">Additional CMD Processes</span>
+          <span class="hint" id="cmdCount">0 ENABLED</span>
+        </div>
+
+        <div class="cmd-list" id="cmdList"></div>
+
+        <div class="cmd-empty" id="cmdEmpty">
+          No additional processes yet. Add a command to run it in its own CMD window.
+        </div>
+
+        <button type="button" class="add-command" id="addCommand">
+          + Add Command
+        </button>
+
+        <div class="hint" style="margin-top:9px">
+          Each enabled command opens in its own CMD window · Empty commands are ignored
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="label-row">
           <label for="urls">Target destinations</label>
           <span class="hint" id="urlCount">4 TARGETS</span>
         </div>
@@ -731,6 +867,26 @@ http://127.0.0.1:5500/</textarea>
 
 </div>
 
+<template id="cmdItemTemplate">
+  <div class="cmd-item">
+    <label class="switch cmd-switch" title="Enable or disable command">
+      <input type="checkbox" class="cmd-enabled" checked aria-label="Enable command">
+      <span class="slider"></span>
+    </label>
+
+    <input
+      type="text"
+      class="cmd-input"
+      placeholder="Enter a terminal command..."
+      spellcheck="false"
+      autocomplete="off"
+      aria-label="Terminal command"
+    >
+
+    <button type="button" class="cmd-remove" title="Remove command" aria-label="Remove command">✕</button>
+  </div>
+</template>
+
 <script>
 const paths = {
   brave: "C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
@@ -749,6 +905,11 @@ const terminalStatus = document.getElementById("terminalStatus");
 const urlCount = document.getElementById("urlCount");
 const copyText = document.getElementById("copyText");
 const copyIcon = document.getElementById("copyIcon");
+const cmdList = document.getElementById("cmdList");
+const cmdEmpty = document.getElementById("cmdEmpty");
+const cmdCount = document.getElementById("cmdCount");
+const addCommand = document.getElementById("addCommand");
+const cmdItemTemplate = document.getElementById("cmdItemTemplate");
 
 browser.addEventListener("change", () => {
   path.value = paths[browser.value];
@@ -762,11 +923,69 @@ function getUrls() {
     .filter(Boolean);
 }
 
+function getActiveCommands() {
+  return Array.from(cmdList.querySelectorAll(".cmd-item"))
+    .map(row => ({
+      command: row.querySelector(".cmd-input").value.trim(),
+      enabled: row.querySelector(".cmd-enabled").checked
+    }))
+    .filter(item => item.enabled && item.command)
+    .map(item => item.command);
+}
+
+// `cmd /k "..."` passes the command inside double quotes. Quotes in the
+// command itself toggle CMD's quote state, and % / ! are expanded even inside
+// quotes, so those commands are passed with caret escapes instead.
+function needsCaretEscaping(command) {
+  if (/[%!]/.test(command)) return true;
+
+  let quoted = true; // report the opening wrapper quote
+
+  for (const char of command) {
+    if (char === '"') {
+      quoted = !quoted;
+    } else if (!quoted && "&|<>()^".includes(char)) {
+      return true;
+    }
+  }
+
+  return !quoted;
+}
+
+function quoteCmdCommand(command) {
+  if (!needsCaretEscaping(command)) {
+    return `"${command}"`;
+  }
+
+  let quoted = false;
+  let escaped = "";
+
+  for (const char of command) {
+    if (char === '"') {
+      quoted = !quoted;
+      escaped += '^"';
+    } else if (char === "!") {
+      // The new CMD keeps carets literal inside quotes, so use a single
+      // escaped `!` there and three carets outside quotes so the literal
+      // `!` survives the parent CMD even with delayed expansion enabled.
+      escaped += quoted ? "^!" : "^^^!";
+    } else if ("^&|<>()%".includes(char)) {
+      escaped += `^${char}`;
+    } else {
+      escaped += char;
+    }
+  }
+
+  return `^"${escaped}^"`;
+}
+
 function generate() {
   const executable = path.value.trim();
   const urls = getUrls();
+  const commands = getActiveCommands();
 
   urlCount.textContent = `${urls.length} TARGET${urls.length === 1 ? "" : "S"}`;
+  cmdCount.textContent = `${commands.length} ENABLED`;
 
   if (!executable || !urls.length) {
     output.value = "";
@@ -783,10 +1002,23 @@ function generate() {
     .filter(Boolean)
     .join(" ");
 
-  output.value = `start "" "${executable}" ${args}`;
+  // Each command gets its own `start` + `cmd /k` window. `start` returns
+  // immediately and `&` continues unconditionally, so no process blocks
+  // another command or the browser launch.
+  const launchParts = commands.map(
+    (command, index) => `start "CMD ${index + 1}" cmd /k ${quoteCmdCommand(command)}`
+  );
+
+  launchParts.push(`start "" "${executable}" ${args}`);
+
+  output.value = launchParts.join(" & ");
 
   terminalStatus.textContent = "● GENERATED";
-  status.textContent = `Command generated successfully · ${urls.length} destination(s)`;
+  status.textContent = `Command generated successfully · ${urls.length} destination(s)${
+    commands.length
+      ? ` · ${commands.length} CMD process${commands.length === 1 ? "" : "es"}`
+      : ""
+  }`;
   copyText.textContent = "COPY COMMAND TO CLIPBOARD";
   copyIcon.textContent = "▣";
 }
@@ -816,6 +1048,38 @@ async function copyCommand() {
   copyText.textContent = "COMMAND COPIED SUCCESSFULLY";
   status.textContent = "Paste directly into Windows CMD.";
 }
+
+function updateCmdEmptyState() {
+  cmdEmpty.hidden = cmdList.children.length > 0;
+}
+
+function addCommandRow() {
+  const row = cmdItemTemplate.content.firstElementChild.cloneNode(true);
+  const enabledInput = row.querySelector(".cmd-enabled");
+  const commandInput = row.querySelector(".cmd-input");
+  const removeButton = row.querySelector(".cmd-remove");
+
+  enabledInput.addEventListener("change", () => {
+    row.classList.toggle("is-disabled", !enabledInput.checked);
+    generate();
+  });
+
+  commandInput.addEventListener("input", generate);
+
+  removeButton.addEventListener("click", () => {
+    row.remove();
+    updateCmdEmptyState();
+    generate();
+    addCommand.focus();
+  });
+
+  cmdList.appendChild(row);
+  updateCmdEmptyState();
+  generate();
+  commandInput.focus();
+}
+
+addCommand.addEventListener("click", addCommandRow);
 
 document.getElementById("generate").addEventListener("click", generate);
 document.getElementById("copy").addEventListener("click", copyCommand);
