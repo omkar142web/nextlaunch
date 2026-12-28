@@ -1053,6 +1053,10 @@ const defaultUrls = [
   "http://127.0.0.1:5500/"
 ];
 
+const defaultCommands = [
+  "ngrok http 5500"
+];
+
 const browser = document.getElementById("browser");
 const path = document.getElementById("path");
 const mode = document.getElementById("mode");
@@ -1239,19 +1243,23 @@ function updateCmdEmptyState() {
   cmdEmpty.hidden = cmdList.children.length > 0;
 }
 
-function addCommandRow() {
+function addCommandRow(value = "", { focus = true, animate = true } = {}) {
   const row = cmdItemTemplate.content.firstElementChild.cloneNode(true);
+  const input = row.querySelector(".cmd-input");
+  input.value = value;
 
-  row.classList.add("is-entering");
-  setTimeout(() => row.classList.remove("is-entering"), 260);
+  if (animate) {
+    row.classList.add("is-entering");
+    setTimeout(() => row.classList.remove("is-entering"), 260);
+  }
 
   cmdList.appendChild(row);
   updateCmdEmptyState();
   generate();
-  row.querySelector(".cmd-input").focus();
+  if (focus) input.focus();
 }
 
-addCommand.addEventListener("click", addCommandRow);
+addCommand.addEventListener("click", () => addCommandRow());
 addUrl.addEventListener("click", () => addUrlRow("", { focus: true, animate: true }));
 
 cmdList.addEventListener("input", event => {
@@ -1311,6 +1319,7 @@ document.getElementById("copy").addEventListener("click", copyCommand);
 });
 
 defaultUrls.forEach(url => addUrlRow(url, { focus: false }));
+defaultCommands.forEach(command => addCommandRow(command, { focus: false, animate: false }));
 
 generate();
 </script>
