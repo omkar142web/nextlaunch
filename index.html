@@ -496,6 +496,24 @@ textarea {
   transform: translateY(1px);
 }
 
+.add-command:disabled {
+  border-color: #22323f;
+  background: rgba(34,211,238,.02);
+  color: #55727e;
+  cursor: not-allowed;
+  opacity: .7;
+}
+
+.add-command:disabled:hover {
+  border-color: #22323f;
+  background: rgba(34,211,238,.02);
+  color: #55727e;
+}
+
+.add-command:disabled:active {
+  transform: none;
+}
+
 /* Target destinations */
 
 .url-list {
@@ -1092,6 +1110,28 @@ function updateUrlEmptyState() {
   urlEmpty.hidden = urlList.children.length > 0;
 }
 
+function hasEmptyField(list, selector) {
+  return Array.from(list.querySelectorAll(selector)).some(field => !field.value.trim());
+}
+
+function focusFirstEmptyField(list, selector) {
+  const field = Array.from(list.querySelectorAll(selector))
+    .find(item => !item.value.trim());
+  if (field) field.focus();
+}
+
+function updateAddUrlState() {
+  const blocked = hasEmptyField(urlList, ".url-input");
+  addUrl.disabled = blocked;
+  addUrl.title = blocked ? "Fill in the empty destination first" : "";
+}
+
+function updateAddCommandState() {
+  const blocked = hasEmptyField(cmdList, ".cmd-input");
+  addCommand.disabled = blocked;
+  addCommand.title = blocked ? "Fill in the empty command first" : "";
+}
+
 function addUrlRow(value = "", { focus = true, animate = false } = {}) {
   const row = urlItemTemplate.content.firstElementChild.cloneNode(true);
   const input = row.querySelector(".url-input");
@@ -1104,6 +1144,7 @@ function addUrlRow(value = "", { focus = true, animate = false } = {}) {
 
   urlList.appendChild(row);
   updateUrlEmptyState();
+  updateAddUrlState();
   generate();
   if (focus) input.focus();
 }
@@ -1255,15 +1296,32 @@ function addCommandRow(value = "", { focus = true, animate = true } = {}) {
 
   cmdList.appendChild(row);
   updateCmdEmptyState();
+  updateAddCommandState();
   generate();
   if (focus) input.focus();
 }
 
-addCommand.addEventListener("click", () => addCommandRow());
-addUrl.addEventListener("click", () => addUrlRow("", { focus: true, animate: true }));
+addCommand.addEventListener("click", () => {
+  if (hasEmptyField(cmdList, ".cmd-input")) {
+    focusFirstEmptyField(cmdList, ".cmd-input");
+    return;
+  }
+
+  addCommandRow();
+});
+
+addUrl.addEventListener("click", () => {
+  if (hasEmptyField(urlList, ".url-input")) {
+    focusFirstEmptyField(urlList, ".url-input");
+    return;
+  }
+
+  addUrlRow("", { focus: true, animate: true });
+});
 
 cmdList.addEventListener("input", event => {
   if (event.target.classList.contains("cmd-input")) {
+    updateAddCommandState();
     generate();
   }
 });
@@ -1287,12 +1345,14 @@ cmdList.addEventListener("click", event => {
 
   row.remove();
   updateCmdEmptyState();
+  updateAddCommandState();
   generate();
   addCommand.focus();
 });
 
 urlList.addEventListener("input", event => {
   if (event.target.classList.contains("url-input")) {
+    updateAddUrlState();
     generate();
   }
 });
@@ -1306,6 +1366,7 @@ urlList.addEventListener("click", event => {
 
   row.remove();
   updateUrlEmptyState();
+  updateAddUrlState();
   generate();
   addUrl.focus();
 });
