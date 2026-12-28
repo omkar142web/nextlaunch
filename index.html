@@ -374,53 +374,84 @@ textarea {
 .cmd-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 6px;
+  padding: 5px 6px 5px 10px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: #0c1019;
-  transition: border-color .2s;
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+
+.cmd-item:hover {
+  border-color: #3a4560;
 }
 
 .cmd-item:focus-within {
-  border-color: #3a4560;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(139,92,246,.1);
+}
+
+.cmd-item.is-entering {
+  animation: row-in .22s ease-out;
 }
 
 .cmd-item.is-disabled .cmd-input {
   opacity: .45;
 }
 
+.cmd-switch {
+  margin-left: 4px;
+}
+
 .cmd-input {
   flex: 1 1 0;
   width: auto;
   min-width: 0;
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #a5b4fc;
   font-size: 12px;
+}
+
+.cmd-input:hover,
+.cmd-input:focus {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.cmd-input::placeholder {
+  color: #566176;
 }
 
 .cmd-remove {
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   padding: 0;
-  border: 1px solid #293244;
+  border: 1px solid transparent;
   border-radius: 8px;
-  background: #0b0f18;
-  color: var(--muted);
+  background: transparent;
+  color: #64748b;
   font-family: inherit;
-  font-size: 13px;
-  line-height: 1;
   cursor: pointer;
-  transition: border-color .2s, color .2s, background .2s;
+  transition: color .2s, background .2s, border-color .2s;
+}
+
+.cmd-remove svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
 }
 
 .cmd-remove:hover {
-  border-color: rgba(248,113,113,.5);
-  color: #f87171;
+  border-color: rgba(248,113,113,.25);
   background: rgba(248,113,113,.08);
+  color: #f87171;
 }
 
 .cmd-empty,
@@ -443,10 +474,10 @@ textarea {
   width: 100%;
   margin-top: 10px;
   padding: 11px 14px;
-  border: 1px dashed #33405a;
+  border: 1px dashed #2c4454;
   border-radius: 10px;
-  background: rgba(139,92,246,.04);
-  color: #c4b5fd;
+  background: rgba(34,211,238,.035);
+  color: #a5f3fc;
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -456,9 +487,9 @@ textarea {
 }
 
 .add-command:hover {
-  border-color: var(--accent);
-  color: #ddd6fe;
-  background: rgba(139,92,246,.1);
+  border-color: var(--cyan);
+  background: rgba(34,211,238,.08);
+  color: #cffafe;
 }
 
 .add-command:active {
@@ -498,10 +529,10 @@ textarea {
 }
 
 .url-row.is-entering {
-  animation: url-row-in .22s ease-out;
+  animation: row-in .22s ease-out;
 }
 
-@keyframes url-row-in {
+@keyframes row-in {
   from {
     opacity: 0;
     transform: translateY(-4px);
@@ -560,18 +591,6 @@ textarea {
   border-color: rgba(248,113,113,.25);
   background: rgba(248,113,113,.08);
   color: #f87171;
-}
-
-.url-add {
-  border-color: #2c4454;
-  background: rgba(34,211,238,.035);
-  color: #a5f3fc;
-}
-
-.url-add:hover {
-  border-color: var(--cyan);
-  background: rgba(34,211,238,.08);
-  color: #cffafe;
 }
 
 /* Generate button */
@@ -761,11 +780,6 @@ textarea {
     padding: 15px 18px;
   }
 
-  .cmd-item {
-    gap: 8px;
-    padding: 8px;
-  }
-
   .footer {
     gap: 10px;
     flex-wrap: wrap;
@@ -915,7 +929,7 @@ textarea {
           No destinations yet. Add one to launch it with your browser.
         </div>
 
-        <button type="button" class="add-command url-add" id="addUrl">
+        <button type="button" class="add-command" id="addUrl">
           + Add Destination
         </button>
 
@@ -991,7 +1005,14 @@ textarea {
       aria-label="Terminal command"
     >
 
-    <button type="button" class="cmd-remove" title="Remove command" aria-label="Remove command">✕</button>
+    <button type="button" class="cmd-remove" title="Remove command" aria-label="Remove command">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 6h18"/>
+        <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+        <path d="M10 11v6M14 11v6"/>
+      </svg>
+    </button>
   </div>
 </template>
 
@@ -1220,32 +1241,47 @@ function updateCmdEmptyState() {
 
 function addCommandRow() {
   const row = cmdItemTemplate.content.firstElementChild.cloneNode(true);
-  const enabledInput = row.querySelector(".cmd-enabled");
-  const commandInput = row.querySelector(".cmd-input");
-  const removeButton = row.querySelector(".cmd-remove");
 
-  enabledInput.addEventListener("change", () => {
-    row.classList.toggle("is-disabled", !enabledInput.checked);
-    generate();
-  });
-
-  commandInput.addEventListener("input", generate);
-
-  removeButton.addEventListener("click", () => {
-    row.remove();
-    updateCmdEmptyState();
-    generate();
-    addCommand.focus();
-  });
+  row.classList.add("is-entering");
+  setTimeout(() => row.classList.remove("is-entering"), 260);
 
   cmdList.appendChild(row);
   updateCmdEmptyState();
   generate();
-  commandInput.focus();
+  row.querySelector(".cmd-input").focus();
 }
 
 addCommand.addEventListener("click", addCommandRow);
 addUrl.addEventListener("click", () => addUrlRow("", { focus: true, animate: true }));
+
+cmdList.addEventListener("input", event => {
+  if (event.target.classList.contains("cmd-input")) {
+    generate();
+  }
+});
+
+cmdList.addEventListener("change", event => {
+  if (!event.target.classList.contains("cmd-enabled")) return;
+
+  const row = event.target.closest(".cmd-item");
+  if (!row) return;
+
+  row.classList.toggle("is-disabled", !event.target.checked);
+  generate();
+});
+
+cmdList.addEventListener("click", event => {
+  const removeButton = event.target.closest(".cmd-remove");
+  if (!removeButton) return;
+
+  const row = removeButton.closest(".cmd-item");
+  if (!row) return;
+
+  row.remove();
+  updateCmdEmptyState();
+  generate();
+  addCommand.focus();
+});
 
 urlList.addEventListener("input", event => {
   if (event.target.classList.contains("url-input")) {
