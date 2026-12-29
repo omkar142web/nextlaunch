@@ -503,17 +503,67 @@
         #login button:disabled {
             opacity: .6;
         }
+
+        #login .logo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            white-space: nowrap;
+            padding: 14px 10px;
+        }
+
+        #login .logo h1 {
+            margin: 0;
+            font-size: 1.6rem;
+            color: var(--ink);
+            font-family: "Bricolage Grotesque", "Segoe UI", sans-serif;
+        }
+
+        #login .shell {
+            margin-top: 16px;
+        }
+
+        #chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            padding: 9px 14px;
+            margin-right: 10px;
+            vertical-align: middle;
+            background: var(--term);
+            color: var(--ink);
+            border: 2px solid var(--shadow);
+            border-radius: 8px;
+            font-weight: 800;
+        }
+
+        #dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #3ddc84;
+        }
+
+        #chip[data-state="saving"] #dot {
+            background: #ffd23f;
+        }
+
+        #chip[data-state="error"] #dot {
+            background: #ff4d4d;
+        }
     </style>
 </head>
 
 <body class="locked">
     <div id="login">
         <form id="loginForm">
-            <div class="logo">&gt;_</div>
-            <h1>Command Forge</h1>
-            <div class="tabs">
-                <button type="button" id="tabIn" aria-pressed="true">Sign in</button>
-                <button type="button" id="tabNew" aria-pressed="false">Create account</button>
+            <div class="logo"><span>&gt;_</span>
+                <h1>Command Forge</h1>
+            </div>
+            <div class="shell" role="radiogroup" aria-label="Sign in or create account">
+                <input type="radio" name="authmode" id="tabIn" checked><label for="tabIn">Sign in</label>
+                <input type="radio" name="authmode" id="tabNew"><label for="tabNew">Create account</label>
             </div>
             <input type="text" id="user" placeholder="Username" aria-label="Username" autocomplete="username" required
                 autofocus>
@@ -529,7 +579,8 @@
                 <h1>Command Forge</h1>
                 <p>Set up your browser, pages and terminals. Launch them all with one command.</p>
             </div>
-            <div><b id="who"></b> <small id="sync"></small> <button type="button" id="logout">Log out</button></div>
+            <div><span id="chip" role="status"><span id="dot"></span><span id="who"></span></span> <button type="button"
+                    id="logout">Log out</button></div>
         </header>
         <main>
             <section class="box">
@@ -1110,19 +1161,23 @@
             return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
         }
 
+        const SESSION = "commandForge.session", DIRTY = "commandForge.dirty";
+        function status(state, text) { $("chip").dataset.state = state; $("chip").title = text; }
+
         async function push() {
             if (sending) return;
             sending = true;
             try {
                 while (local() !== sent) {
                     const now = local();
-                    $("sync").textContent = "Saving to Drive...";
+                    status("saving", "Saving to Drive...");
                     await write(JSON.parse(now));
                     sent = now;
                 }
-                $("sync").textContent = "Saved to Drive";
+                localStorage.removeItem(DIRTY);
+                status("saved", "Saved to Drive");
             } catch (e) {
-                $("sync").textContent = "Drive save failed: " + e.message;
+                status("error", "Drive save failed: " + e.message);
             }
             sending = false;
         }
@@ -1130,21 +1185,56 @@
         const localSet = store.set;
         store.set = (k, v) => {
             const ok = localSet(k, v);
-            if (ready && (k === PROFILES || k === KEY)) { clearTimeout(timer); timer = setTimeout(push, 1000); }
+            if (ready && (k === PROFILES || k === KEY)) { localSet(DIRTY, me.user); status("saving", "Unsaved changes"); clearTimeout(timer); timer = setTimeout(push, 1000); }
             return ok;
         };
 
         function setMode(create) {
             creating = create;
-            $("tabIn").setAttribute("aria-pressed", !create);
-            $("tabNew").setAttribute("aria-pressed", create);
+            $(create ? "tabNew" : "tabIn").checked = true;
             $("pass2").hidden = !create;
             $("pass2").required = create;
             $("loginBtn").textContent = create ? "Create account" : "Sign in";
             $("loginMsg").textContent = "";
         }
-        $("tabIn").onclick = () => setMode(false);
-        $("tabNew").onclick = () => setMode(true);
+        $("tabIn").onchange = () => setMode(false);
+        $("tabNew").onchange = () => setMode(true);
+
+        function enter(found) {
+            me = { app: found.app, user: found.user, salt: found.salt, hash: found.hash };
+            const cloud = JSON.stringify({ ...me, profiles: found.profiles, scratch: found.scratch });
+            // Unsaved local changes win over the Drive copy
+            if (store.get(DIRTY) !== found.user) {
+                localSet(PROFILES, found.profiles || "[]");
+                localSet(KEY, found.scratch || JSON.stringify(defaults()));
+                sent = local();
+            } else sent = cloud;
+            loadProfiles();
+            open(active);
+            ready = true;
+            localSet(SESSION, JSON.stringify({ user: found.user, hash: found.hash }));
+            $("who").textContent = found.user;
+            status("saved", "Saved to Drive");
+            document.body.classList.remove("locked");
+            push();
+        }
+
+        async function resume() {
+            let session;
+            try { session = JSON.parse(store.get(SESSION)); } catch { }
+            if (!session) return;
+            $("loginBtn").disabled = true;
+            $("loginMsg").textContent = "Signing you in...";
+            try {
+                const found = (await loadAll()).find(r => r.user === session.user && r.hash === session.hash);
+                if (found) enter(found);
+                else { localStorage.removeItem(SESSION); $("loginMsg").textContent = "Please sign in again"; }
+            } catch (err) {
+                $("loginMsg").textContent = "Could not sign in: " + err.message + ". Refresh to retry.";
+            }
+            $("loginBtn").disabled = false;
+        }
+        resume();
 
         $("loginForm").onsubmit = async e => {
             e.preventDefault();
@@ -1172,22 +1262,13 @@
                 } else if (!found || found.hash !== await hash(found.salt + pass)) {
                     throw new Error("Wrong username or password");
                 }
-                me = { app: found.app, user: found.user, salt: found.salt, hash: found.hash };
-                localSet(PROFILES, found.profiles || "[]");
-                localSet(KEY, found.scratch || JSON.stringify(defaults()));
-                sent = local();
-                loadProfiles();
-                open(active);
-                ready = true;
-                $("who").textContent = found.user;
-                document.body.classList.remove("locked");
-                push();
+                enter(found);
             } catch (err) {
                 msg(err.message);
                 $("loginBtn").disabled = false;
             }
         };
-        $("logout").onclick = async () => { clearTimeout(timer); await push(); if (local() === sent) location.reload(); };
+        $("logout").onclick = async () => { clearTimeout(timer); await push(); if (local() === sent) { localStorage.removeItem(SESSION); location.reload(); } };
         addEventListener("beforeunload", e => { if (ready && local() !== sent) e.preventDefault(); });
     </script>
 </body>
