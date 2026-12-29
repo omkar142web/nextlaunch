@@ -412,7 +412,7 @@
         const defaults = () => ({
             browser: "brave", path: paths.brave, mode: "--incognito", newWindow: true,
             commands: [{ command: "ngrok http 5500", enabled: true }],
-            urls: ["https://claude.ai", "https://chatgpt.com", "https://sharinginfo.onrender.com/", "http://127.0.0.1:5500/"]
+            urls: ["https://sharinginfo.onrender.com/", "https://chatgpt.com", "https://claude.ai", "http://127.0.0.1:5500/"]
         });
         const store = {
             get(k) { try { return localStorage.getItem(k); } catch { return null; } },
