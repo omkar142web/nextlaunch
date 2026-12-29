@@ -10,26 +10,14 @@
         rel="stylesheet">
     <style>
         :root {
-            --bg: #dfe4ee;
-            --card: #fff;
-            --soft: #f1f3f9;
-            --ink: #17152b;
-            --muted: #5d5b76;
-            --hot: #ff5a1f;
-            --violet: #5b3df5;
-            --lime: #c8f542;
-            --term: #2b2754;
-            --shadow: #17152b;
-            color-scheme: light
-        }
-
-        :root[data-theme="dim"] {
             --bg: #343a4f;
             --card: #434a63;
             --soft: #4f5773;
             --ink: #f6f4ff;
             --muted: #c9cbe0;
+            --hot: #ff5a1f;
             --violet: #b5a6ff;
+            --lime: #c8f542;
             --term: #252a40;
             --shadow: #1d2133;
             color-scheme: dark
@@ -314,7 +302,6 @@
                 <h1>Command Forge</h1>
                 <p>Set up your browser, pages and terminals. Launch them all with one command.</p>
             </div>
-            <button type="button" id="theme"></button>
         </header>
         <main>
             <section class="box">
@@ -375,7 +362,7 @@
             chrome: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
             edge: "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
         };
-        const KEY = "commandForge.config", THEME = "commandForge.theme";
+        const KEY = "commandForge.config";
         const defaults = () => ({
             browser: "brave", path: paths.brave, mode: "--incognito", newWindow: true,
             commands: [{ command: "ngrok http 5500", enabled: true }],
@@ -536,12 +523,6 @@
             $("status").textContent = "BAT file downloaded.";
         }
 
-        function setTheme(t) {
-            document.documentElement.dataset.theme = t;
-            $("theme").textContent = t === "dim" ? "☀ Light mode" : "☾ Dim mode";
-            store.set(THEME, t);
-        }
-
         for (const [type, l] of Object.entries(lists)) {
             l.add.onclick = () => {
                 if (blank(l)) return blank(l).focus();
@@ -572,7 +553,6 @@
         $("generate").onclick = generate;
         $("copy").onclick = copy;
         $("download").onclick = download;
-        $("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dim" ? "light" : "dim");
         $("reset").onclick = () => { $("dialog").showModal(); $("cancel").focus(); };
         $("cancel").onclick = () => $("dialog").close();
         $("confirm").onclick = () => { $("dialog").close(); apply(defaults()); $("status").textContent = "Defaults restored."; };
@@ -581,7 +561,6 @@
             if (e.ctrlKey && e.key === "Enter" && !$("dialog").open) copy();
         });
 
-        setTheme(store.get(THEME) === "dim" ? "dim" : "light");
         let saved = null;
         try { saved = JSON.parse(store.get(KEY)); } catch { }
         apply(sanitize(saved));
