@@ -539,8 +539,8 @@
         }
 
         #dot {
-            width: 10px;
-            height: 10px;
+            width: 8px;
+            height: 8px;
             border-radius: 50%;
             background: #3ddc84;
         }
@@ -552,10 +552,84 @@
         #chip[data-state="error"] #dot {
             background: #ff4d4d;
         }
+
+        #chip[data-state="saving"] #dot {
+            animation: pulse .9s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            50% {
+                transform: scale(.5);
+            }
+        }
+
+        #splash {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            display: none;
+            place-content: center;
+            justify-items: center;
+            gap: 18px;
+            background: var(--bg);
+        }
+
+        body.checking #splash {
+            display: grid;
+        }
+
+        body.checking #login {
+            display: none;
+        }
+
+        #splash .icon {
+            font: 700 30px monospace;
+            color: var(--lime);
+            background: var(--term);
+            border: 3px solid var(--shadow);
+            border-radius: 16px;
+            box-shadow: 6px 6px 0 var(--shadow);
+            padding: 18px 22px;
+        }
+
+        #splash .track {
+            width: 220px;
+            height: 10px;
+            overflow: hidden;
+            background: var(--term);
+            border-radius: 10px;
+        }
+
+        #bar {
+            display: block;
+            width: 40%;
+            height: 100%;
+            background: var(--lime);
+            animation: load 15s cubic-bezier(.1, .7, .3, 1) forwards;
+        }
+
+        @keyframes load {
+            from {
+                width: 0;
+            }
+
+            to {
+                width: 92%;
+            }
+        }
     </style>
 </head>
 
 <body class="locked">
+    <div id="splash" role="status">
+        <div class="icon">&gt;_</div>
+        <div class="track"><i id="bar"></i></div>
+        <small>Verifying your login...</small>
+    </div>
+    <script>
+        // Runs before the first paint, so the login page never flashes
+        try { if (localStorage.getItem("commandForge.session")) document.body.classList.add("checking"); } catch { }
+    </script>
     <div id="login">
         <form id="loginForm">
             <div class="logo"><span>&gt;_</span>
@@ -1219,10 +1293,20 @@
             push();
         }
 
+        function hideSplash() {
+            const bar = $("bar");
+            bar.style.width = getComputedStyle(bar).width;
+            bar.style.animation = "none";
+            bar.offsetWidth;
+            bar.style.transition = "width .25s";
+            bar.style.width = "100%";
+            setTimeout(() => document.body.classList.remove("checking"), 300);
+        }
+
         async function resume() {
             let session;
             try { session = JSON.parse(store.get(SESSION)); } catch { }
-            if (!session) return;
+            if (!session) return document.body.classList.remove("checking");
             $("loginBtn").disabled = true;
             $("loginMsg").textContent = "Signing you in...";
             try {
@@ -1233,6 +1317,7 @@
                 $("loginMsg").textContent = "Could not sign in: " + err.message + ". Refresh to retry.";
             }
             $("loginBtn").disabled = false;
+            hideSplash();
         }
         resume();
 
