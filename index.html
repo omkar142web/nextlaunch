@@ -181,26 +181,6 @@
             font-size: 12px
         }
 
-        .paste {
-            width: 40px;
-            height: 40px;
-            flex: none;
-            padding: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border: 2px solid var(--shadow);
-            border-radius: 8px;
-            background: var(--soft);
-            color: var(--ink);
-            box-shadow: none
-        }
-
-        .paste:hover {
-            background: var(--lime);
-            color: #17152b
-        }
-
         .drag {
             cursor: grab;
             touch-action: none;
@@ -379,7 +359,7 @@
             transition: transform .25s
         }
 
-        .shell:has(#ps:checked)::before {
+        .shell:has(input+label+input:checked)::before {
             transform: translateX(100%)
         }
 
@@ -409,6 +389,25 @@
         .shell input:focus-visible+label {
             outline: 3px solid var(--violet)
         }
+
+        .paste {
+            width: 40px;
+            height: 40px;
+            flex: none;
+            display: grid;
+            place-items: center;
+            padding: 0;
+            background: var(--soft)
+        }
+
+        .paste:hover {
+            background: var(--lime);
+            color: #17152b
+        }
+
+        .shell[hidden] {
+            display: none
+        }
     </style>
 </head>
 
@@ -423,11 +422,11 @@
         <main>
             <section class="box">
                 <div>
-                    <h2>Profiles</h2>
+                    <h2>Profile</h2>
                     <div class="profiles">
-                        <select id="profile" aria-label="Saved profile"></select>
-                        <input type="text" id="profileName" aria-label="Profile name" placeholder="Name, e.g. College">
-                        <button type="button" id="saveProfile">Save</button>
+                        <select id="profile" aria-label="Open profile"></select>
+                        <button type="button" id="newProfile">+ New</button>
+                        <button type="button" id="renameProfile">Rename</button>
                         <button type="button" id="deleteProfile">Delete</button>
                     </div>
                 </div>
@@ -495,10 +494,19 @@
         </main>
     </div>
     <dialog class="box" id="dialog">
-        <p><b>Reset all settings to the original defaults?</b></p>
+        <p><b>Reset the open profile to the original defaults?</b></p>
         <p>This restores the browser, path, privacy mode, commands and destinations.</p>
         <div class="pair"><button type="button" id="cancel">Cancel</button><button type="button" id="confirm">Reset
                 defaults</button></div>
+    </dialog>
+    <dialog class="box" id="ask">
+        <p id="askText"></p>
+        <p><input type="text" id="askName" aria-label="Profile name" placeholder="Name, e.g. College"></p>
+        <div class="shell" id="askToggle" role="radiogroup" aria-label="Start from" style="margin-bottom:14px">
+            <input type="radio" name="start" id="startCopy" checked><label for="startCopy">Copy current</label>
+            <input type="radio" name="start" id="startBlank"><label for="startBlank">Start blank</label>
+        </div>
+        <div class="profiles" id="askButtons"></div>
     </dialog>
     <script>
         const $ = id => document.getElementById(id);
@@ -511,11 +519,11 @@
         const defaults = () => ({
             shell: "cmd", browser: "brave", path: paths.brave, mode: "--incognito", newWindow: true,
             commands: [{ command: "ngrok http 5500", enabled: true }],
-            urls: ["https://claude.ai", "https://chatgpt.com", "https://sharinginfo.onrender.com/", "http://127.0.0.1:5500/"]
+            urls: ["https://sharinginfo.onrender.com/", "https://chatgpt.com", "https://claude.ai", "http://127.0.0.1:5500/"]
         });
         const store = {
             get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-            set(k, v) { try { localStorage.setItem(k, v); } catch { } }
+            set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
         };
         const lists = {
             cmd: { el: $("cmdList"), add: $("addCommand"), empty: $("cmdEmpty"), hint: "Enter a terminal command", name: "command" },
@@ -538,7 +546,7 @@
                 `<input type="text" class="main" spellcheck="false" autocomplete="off" aria-label="${l.name}" placeholder="${l.hint}">` +
                 `<button type="button" class="del" aria-label="Remove ${l.name}">✕</button>` +
                 (type === "cmd" ? '<div class="extra"><input type="text" class="name" aria-label="Window name" placeholder="Window name (optional)">' +
-                    '<input type="text" class="folder" spellcheck="false" aria-label="Working folder" placeholder="📁 Folder path (optional)"><button type="button" class="paste" title="Paste folder path" aria-label="Paste folder path"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M12 10v7"/><path d="M9 14l3 3 3-3"/></svg></button></div>' : "");
+                    '<input type="text" class="folder" spellcheck="false" aria-label="Working folder" placeholder="📁 Folder path (optional)"><button type="button" class="paste" title="Paste folder path" aria-label="Paste folder path"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M12 10v7M9 14l3 3 3-3"/></svg></button></div>' : "");
             row.querySelector(".main").value = value;
             row.querySelector("input[type=checkbox]").checked = enabled;
             if (type === "cmd") {
@@ -581,7 +589,7 @@
                             name: typeof i.name === "string" ? i.name : "", folder: typeof i.folder === "string" ? i.folder : ""
                         }))
                     : d.commands,
-                urls: Array.isArray(raw.urls) ? raw.urls.filter(u => typeof u === "string" || typeof u?.url === "string") : d.urls
+                urls: Array.isArray(raw.urls) ? raw.urls.map(u => typeof u === "string" ? { url: u } : u).filter(u => typeof u?.url === "string").map(u => ({ url: u.url, enabled: u.enabled !== false })) : d.urls.map(url => ({ url, enabled: true }))
             };
         }
 
@@ -687,7 +695,7 @@
             const urls = getUrls().length, cmds = activeCommands().length;
             $("urlCount").textContent = `${urls} enabled`;
             $("cmdCount").textContent = `${cmds} enabled`;
-            store.set(KEY, JSON.stringify(currentConfig()));
+            const stored = saveCurrent();
             const error = problem();
             $("output").value = error ? "" : launchParts(false).join(isPs() ? "; " : " & ");
             $("state").textContent = error ? "Waiting" : "Ready";
@@ -700,6 +708,7 @@
             const length = $("output").value.length;
             $("meter").textContent = length + (isPs() ? " characters" : " / 8191 characters") + (!isPs() && length > 8191 ? ": too long to paste into CMD" : "");
             $("meter").className = !isPs() && length > 8191 ? "warn" : "";
+            if (!stored) say("Not saved: browser storage is unavailable or full.");
         }
 
         async function copy() {
@@ -810,39 +819,139 @@
             });
         }
 
-        const PROFILES = "commandForge.profiles";
-        let profiles = new Map();
-        try { profiles = new Map(JSON.parse(store.get(PROFILES)) || []); } catch { }
+        const PROFILES = "commandForge.profiles", ACTIVE = "commandForge.activeProfile";
+        let profiles = new Map(), active = "";
 
-        function showProfiles(selected = "") {
-            $("profile").replaceChildren(new Option("Choose a profile", ""), ...[...profiles.keys()].map(n => new Option(n, n)));
-            $("profile").value = selected;
-            $("profileName").value = selected;
-            $("deleteProfile").disabled = !selected;
+        function loadProfiles() {
+            try { profiles = new Map(JSON.parse(localStorage.getItem(PROFILES)) || []); } catch { }
         }
+        // Names are matched without regard to letter case
+        const findProfile = name => [...profiles.keys()].find(n => n.toLowerCase() === name.toLowerCase());
+        const snapshot = c => JSON.stringify(sanitize(c));
+        const say = text => { $("status").textContent = text; };
+
+        // Every edit is saved only to what is open: a profile, or "No profile"
+        function saveCurrent() {
+            const config = currentConfig();
+            if (!active) return store.set(KEY, JSON.stringify(config));
+            loadProfiles();
+            return profiles.has(active) && persist(new Map(profiles).set(active, config));
+        }
+
+        function savedScratch() {
+            try { return sanitize(JSON.parse(store.get(KEY))); } catch { return defaults(); }
+        }
+
+        function showProfiles() {
+            $("profile").replaceChildren(new Option("No profile", ""), ...[...profiles.keys()].map(n => new Option(n, n)));
+            $("profile").value = active;
+            $("renameProfile").disabled = $("deleteProfile").disabled = !active;
+        }
+
+        // "active" must change before apply(), so nothing is written to the wrong profile
+        function open(name) {
+            active = profiles.has(name) ? name : "";
+            store.set(ACTIVE, active);
+            showProfiles();
+            apply(active ? sanitize(profiles.get(active)) : savedScratch());
+        }
+
+        // Writes first, so a failed save is never reported as a success
+        function persist(next) {
+            if (!store.set(PROFILES, JSON.stringify([...next]))) {
+                say("Not saved: browser storage is unavailable or full.");
+                return false;
+            }
+            profiles = next;
+            return true;
+        }
+
+        function ask(text, choices, name = null, toggle = false) {
+            return new Promise(resolve => {
+                const box = $("ask"), input = $("askName");
+                let answer = "Cancel";
+                $("askText").textContent = text;
+                input.parentElement.hidden = name === null;
+                input.value = name || "";
+                $("askToggle").hidden = !toggle;
+                const buttons = choices.map(choice => {
+                    const b = document.createElement("button");
+                    b.type = "button";
+                    b.textContent = choice;
+                    b.onclick = () => { answer = choice; box.close(); };
+                    return b;
+                });
+                $("askButtons").replaceChildren(...buttons);
+                input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); buttons[0].click(); } };
+                box.addEventListener("close", () => resolve({ answer, name: input.value.trim() }), { once: true });
+                box.showModal();
+                (name === null ? buttons[buttons.length - 1] : input).focus();
+            });
+        }
+
+        // Returns an error message, or "" when the name can be used
+        function nameError(name) {
+            if (!name) return "Enter a profile name.";
+            const clash = findProfile(name);
+            return clash && clash !== active ? `A profile named "${clash}" already exists.` : "";
+        }
+
+        $("newProfile").onclick = async () => {
+            let text = "New profile", typed = "", result;
+            $("startCopy").checked = true;
+            for (; ;) {
+                result = await ask(text, ["Create", "Cancel"], typed, true);
+                if (result.answer === "Cancel") return;
+                typed = result.name;
+                loadProfiles();
+                const clash = findProfile(typed);
+                if (typed && !clash) break;
+                text = typed ? `A profile named "${clash}" already exists.` : "Enter a profile name.";
+            }
+            const config = $("startCopy").checked ? currentConfig() : { ...defaults(), commands: [], urls: [] };
+            if (!persist(new Map(profiles).set(typed, config))) return;
+            open(typed);
+            say(`Created profile: ${typed}`);
+        };
+
         $("profile").onchange = () => {
             const name = $("profile").value;
-            showProfiles(name);
-            if (!name) return;
-            apply(sanitize(profiles.get(name)));
-            $("status").textContent = `Loaded profile: ${name}`;
+            loadProfiles();
+            open(name);
         };
-        $("saveProfile").onclick = () => {
-            const name = $("profileName").value.trim();
-            if (!name) return $("profileName").focus();
-            profiles.set(name, currentConfig());
-            store.set(PROFILES, JSON.stringify([...profiles]));
-            showProfiles(name);
-            $("status").textContent = `Saved profile: ${name}`;
+
+        $("renameProfile").onclick = async () => {
+            const { answer, name } = await ask(`Rename "${active}" to:`, ["Rename", "Cancel"], active);
+            if (answer === "Cancel") return;
+            loadProfiles();
+            const error = nameError(name);
+            if (error) return say(error);
+            if (!profiles.has(active) || !persist(new Map([...profiles].map(([n, c]) => [n === active ? name : n, c])))) return;
+            open(name);
+            say(`Renamed to: ${name}`);
         };
-        $("deleteProfile").onclick = () => {
-            const name = $("profile").value;
-            profiles.delete(name);
-            store.set(PROFILES, JSON.stringify([...profiles]));
-            showProfiles();
-            $("status").textContent = `Deleted profile: ${name}`;
+
+        $("deleteProfile").onclick = async () => {
+            const name = active;
+            if ((await ask(`Delete the profile "${name}"?`, ["Delete", "Cancel"])).answer !== "Delete") return;
+            loadProfiles();
+            const next = new Map(profiles);
+            next.delete(name);
+            if (!persist(next)) return;
+            open("");
+            say(`Deleted profile: ${name}`);
         };
-        showProfiles();
+
+        addEventListener("storage", e => {
+            if (e.key !== PROFILES) return;
+            loadProfiles();
+            if (!active) return showProfiles();
+            if (!profiles.has(active) || snapshot(currentConfig()) !== snapshot(profiles.get(active))) open(active);
+            else showProfiles();
+        });
+
+        loadProfiles();
+        active = store.get(ACTIVE) || "";
 
         $("browser").onchange = () => { $("path").value = paths[$("browser").value]; generate(); };
         ["path", "mode", "newWindow", "cmd", "ps"].forEach(id => $(id).addEventListener("input", generate));
@@ -854,12 +963,10 @@
         $("confirm").onclick = () => { $("dialog").close(); apply(defaults()); $("status").textContent = "Defaults restored."; };
         $("dialog").onclick = e => { if (e.target === $("dialog")) $("dialog").close(); };
         document.addEventListener("keydown", e => {
-            if (e.ctrlKey && e.key === "Enter" && !$("dialog").open) copy();
+            if (e.ctrlKey && e.key === "Enter" && !$("dialog").open && !$("ask").open) copy();
         });
 
-        let saved = null;
-        try { saved = JSON.parse(store.get(KEY)); } catch { }
-        apply(sanitize(saved));
+        open(active);
     </script>
 </body>
 
