@@ -260,10 +260,6 @@
         }
 
         #generate {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
             background: var(--hot);
             color: #17152b;
             font-size: 20px;
@@ -333,6 +329,66 @@
                 transition: none !important
             }
         }
+
+        #generate {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px
+        }
+
+        .shell {
+            position: relative;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            padding: 4px;
+            border: 2px solid var(--shadow);
+            border-radius: 12px;
+            background: var(--term)
+        }
+
+        .shell::before {
+            content: "";
+            position: absolute;
+            top: 4px;
+            bottom: 4px;
+            left: 4px;
+            width: calc(50% - 4px);
+            border-radius: 8px;
+            background: var(--lime);
+            transition: transform .25s
+        }
+
+        .shell:has(#ps:checked)::before {
+            transform: translateX(100%)
+        }
+
+        .shell input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none
+        }
+
+        .shell label {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: 800;
+            cursor: pointer;
+            color: #f6f4ff
+        }
+
+        .shell input:checked+label {
+            color: #17152b
+        }
+
+        .shell input:focus-visible+label {
+            outline: 3px solid var(--violet)
+        }
     </style>
 </head>
 
@@ -374,9 +430,9 @@
                         spellcheck="false"></div>
                 <label class="check"><input type="checkbox" id="newWindow"> Open in a new window</label>
                 <div>
-                    <h2>CMD processes <small id="cmdCount"></small></h2>
+                    <h2><span id="procTitle">CMD processes</span> <small id="cmdCount"></small></h2>
                     <div id="cmdList"></div>
-                    <p class="empty" id="cmdEmpty">Add a command to run it in its own CMD window.</p>
+                    <p class="empty" id="cmdEmpty">Add a command to run it in its own window.</p>
                     <button type="button" class="add" id="addCommand">+ Add command</button>
                 </div>
                 <div>
@@ -387,7 +443,26 @@
                 </div>
             </section>
             <section class="box dock">
-                <button type="button" id="generate"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5"/><path d="M12 19h8"/></svg>Forge launch command</button>
+                <div class="shell" role="radiogroup" aria-label="Output shell">
+                    <input type="radio" name="shell" id="cmd" value="cmd" checked><label for="cmd"><svg
+                            viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                            stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 17l6-5-6-5" />
+                            <path d="M12 19h8" />
+                        </svg> CMD</label>
+                    <input type="radio" name="shell" id="ps" value="powershell"><label for="ps"><svg viewBox="0 0 24 24"
+                            width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5"
+                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 17l6-5-6-5" />
+                            <path d="M12 19h8" />
+                        </svg> PowerShell</label>
+                </div>
+                <button type="button" id="generate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+                        stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+                        aria-hidden="true">
+                        <path d="M4 17l6-5-6-5" />
+                        <path d="M12 19h8" />
+                    </svg> Forge launch command</button>
                 <label class="title" for="output">Command output <small id="state"></small></label>
                 <textarea id="output" readonly spellcheck="false"
                     placeholder="Your command will appear here"></textarea>
@@ -414,9 +489,9 @@
         };
         const KEY = "commandForge.config";
         const defaults = () => ({
-            browser: "brave", path: paths.brave, mode: "--incognito", newWindow: true,
+            shell: "cmd", browser: "brave", path: paths.brave, mode: "--incognito", newWindow: true,
             commands: [{ command: "ngrok http 5500", enabled: true }],
-            urls: ["https://sharinginfo.onrender.com/", "https://chatgpt.com", "https://claude.ai", "http://127.0.0.1:5500/"]
+            urls: ["https://claude.ai", "https://chatgpt.com", "https://sharinginfo.onrender.com/", "http://127.0.0.1:5500/"]
         });
         const store = {
             get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -443,7 +518,7 @@
                 `<input type="text" class="main" spellcheck="false" autocomplete="off" aria-label="${l.name}" placeholder="${l.hint}">` +
                 `<button type="button" class="del" aria-label="Remove ${l.name}">✕</button>` +
                 (type === "cmd" ? '<div class="extra"><input type="text" class="name" aria-label="Window name" placeholder="Window name (optional)">' +
-                    '<input type="text" class="folder" spellcheck="false" aria-label="Working folder" placeholder="📁 Folder path (optional)"></div>' : "");
+                    '<input type="text" class="folder" spellcheck="false" aria-label="Working folder" placeholder="📁 Folder path (optional)"><button type="button" class="paste">📋 Paste path</button></div>' : "");
             row.querySelector(".main").value = value;
             row.querySelector("input[type=checkbox]").checked = enabled;
             if (type === "cmd") {
@@ -473,6 +548,7 @@
             if (!raw || typeof raw !== "object" || Array.isArray(raw)) return d;
             const browser = Object.hasOwn(paths, raw.browser) ? raw.browser : d.browser;
             return {
+                shell: raw.shell === "powershell" ? "powershell" : "cmd",
                 browser,
                 path: typeof raw.path === "string" ? raw.path : paths[browser],
                 mode: ["--incognito", ""].includes(raw.mode) ? raw.mode : d.mode,
@@ -490,6 +566,7 @@
         }
 
         function apply(c) {
+            $(c.shell === "powershell" ? "ps" : "cmd").checked = true;
             $("browser").value = c.browser;
             $("path").value = c.path;
             $("mode").value = c.mode;
@@ -524,7 +601,37 @@
             return `^"${out}^"`;
         }
 
+        // PowerShell treats curly single quotes as quotes too
+        const psQuote = v => "'" + v.replace(/['\u2018\u2019\u201a\u201b]/g, "$&$&") + "'";
+        // -EncodedCommand expects Base64 of UTF-16LE text
+        function encode(text) {
+            let bytes = "";
+            for (let i = 0; i < text.length; i++) {
+                const c = text.charCodeAt(i);
+                bytes += String.fromCharCode(c & 255, c >> 8);
+            }
+            return btoa(bytes);
+        }
+
+        function psParts() {
+            const parts = activeCommands().map((c, i) => {
+                const title = c.name.trim() || `Terminal ${i + 1}`;
+                const folder = c.folder.replace(/"/g, "").trim();
+                const script = `$Host.UI.RawUI.WindowTitle = ${psQuote(title)}; ${c.command.trim()}`;
+                const dir = folder ? ` -WorkingDirectory ${psQuote(folder)}` : "";
+                return `Start-Process powershell${dir} -ArgumentList '-NoExit','-EncodedCommand','${encode(script)}'`;
+            });
+            const urls = getUrls();
+            if (urls.length) {
+                const args = [$("mode").value, $("newWindow").checked ? "--new-window" : "",
+                ...urls.map(u => `"${u.replace(/"/g, "")}"`)].filter(Boolean).map(psQuote).join(",");
+                parts.push(`Start-Process -FilePath ${psQuote($("path").value.trim().replace(/"/g, ""))} -ArgumentList ${args}`);
+            }
+            return parts;
+        }
+
         function launchParts(bat) {
+            if (isPs()) return psParts();
             const esc = v => bat ? v.replace(/%/g, "%%") : v;
             const parts = activeCommands().map((c, i) => {
                 const title = c.name.replace(/["%!]/g, "").trim() || `CMD ${i + 1}`;
@@ -544,12 +651,14 @@
         function problem() {
             const exe = $("path").value.trim(), urls = getUrls().length, cmds = activeCommands().length;
             if (urls && !exe) return "Enter an executable path to generate a command.";
-            if (!urls && !cmds) return exe ? "Add at least one destination URL or enable a CMD process."
+            if (!urls && !cmds) return exe ? "Add at least one destination URL or enable a command."
                 : "Enter an executable path and at least one destination URL.";
             return "";
         }
 
+        const isPs = () => $("ps").checked;
         const currentConfig = () => ({
+            shell: isPs() ? "powershell" : "cmd",
             browser: $("browser").value, path: $("path").value, mode: $("mode").value,
             newWindow: $("newWindow").checked, commands: getCommands(), urls: getUrlRows()
         });
@@ -560,14 +669,17 @@
             $("cmdCount").textContent = `${cmds} enabled`;
             store.set(KEY, JSON.stringify(currentConfig()));
             const error = problem();
-            $("output").value = error ? "" : launchParts(false).join(" & ");
+            $("output").value = error ? "" : launchParts(false).join(isPs() ? "; " : " & ");
             $("state").textContent = error ? "Waiting" : "Ready";
-            $("status").textContent = error || `Command generated: ${urls} destination(s), ${cmds} CMD process(es)`;
+            $("status").textContent = error || `Command generated: ${urls} destination(s), ${cmds} terminal(s)`;
             $("copy").textContent = "Copy command";
+            const shell = isPs() ? "PowerShell" : "CMD";
+            $("procTitle").textContent = `${shell} processes`;
+            $("download").textContent = `Download ${isPs() ? "PS1" : "BAT"} file`;
             // CMD accepts at most 8191 characters on one line
             const length = $("output").value.length;
-            $("meter").textContent = length + " / 8191 characters" + (length > 8191 ? ": too long to paste into CMD" : "");
-            $("meter").className = length > 8191 ? "warn" : "";
+            $("meter").textContent = length + (isPs() ? " characters" : " / 8191 characters") + (!isPs() && length > 8191 ? ": too long to paste into CMD" : "");
+            $("meter").className = !isPs() && length > 8191 ? "warn" : "";
         }
 
         async function copy() {
@@ -580,20 +692,22 @@
                 if (!document.execCommand("copy")) return $("status").textContent = "Copy failed. Select the command and copy it manually.";
             }
             $("copy").textContent = "✓ Copied";
-            $("status").textContent = "Paste it into Windows CMD.";
+            $("status").textContent = `Paste it into ${isPs() ? "PowerShell" : "Windows CMD"}.`;
         }
 
         function download() {
             if (problem()) return generate();
-            const script = ["@echo off", ...launchParts(true)].join("\r\n") + "\r\n";
+            const ext = isPs() ? "ps1" : "bat";
+            // The BOM lets Windows PowerShell read non-English text correctly
+            const script = (isPs() ? ["\ufeff" + psParts().join("\r\n")] : ["@echo off", ...launchParts(true)]).join("\r\n") + "\r\n";
             const a = document.createElement("a");
-            a.href = URL.createObjectURL(new Blob([script], { type: "application/bat" }));
-            a.download = "command-forge.bat";
+            a.href = URL.createObjectURL(new Blob([script], { type: "text/plain" }));
+            a.download = `command-forge.${ext}`;
             document.body.appendChild(a);
             a.click();
             a.remove();
             setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-            $("status").textContent = "BAT file downloaded.";
+            $("status").textContent = `${ext.toUpperCase()} file downloaded.`;
         }
 
         for (const [type, l] of Object.entries(lists)) {
@@ -621,6 +735,23 @@
                 if (e.key === "Enter" && !e.ctrlKey && e.target.type === "text") l.add.click();
             });
         }
+        // Fill the folder field from a path copied with "Copy as path"
+        lists.cmd.el.addEventListener("click", async e => {
+            const button = e.target.closest(".paste");
+            if (!button) return;
+            const input = button.parentElement.querySelector(".folder");
+            let text = "";
+            try { text = (await navigator.clipboard.readText()).trim().replace(/^"|"$/g, ""); } catch { }
+            if (/^([a-z]:\\|\\\\)[^\r\n"]*$/i.test(text)) {
+                input.value = text;
+                generate();
+                $("status").textContent = "Folder path added.";
+            } else {
+                input.focus();
+                $("status").textContent = "No folder path read. Use Copy as path in File Explorer, then click again or press Ctrl + V.";
+            }
+        });
+
         // Reorder: drag the handle (mouse or touch) or focus it and use arrow keys
         for (const l of Object.values(lists)) {
             l.el.addEventListener("pointerdown", e => {
@@ -694,7 +825,7 @@
         showProfiles();
 
         $("browser").onchange = () => { $("path").value = paths[$("browser").value]; generate(); };
-        ["path", "mode", "newWindow"].forEach(id => $(id).addEventListener("input", generate));
+        ["path", "mode", "newWindow", "cmd", "ps"].forEach(id => $(id).addEventListener("input", generate));
         $("generate").onclick = generate;
         $("copy").onclick = copy;
         $("download").onclick = download;
