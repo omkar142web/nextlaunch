@@ -158,6 +158,7 @@
 
         .row {
             display: flex;
+            flex-wrap: wrap;
             gap: 8px;
             align-items: center;
             margin-bottom: 9px
@@ -168,7 +169,43 @@
             min-width: 0
         }
 
-        .row.off input[type=text] {
+        .extra {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            flex-basis: 100%
+        }
+
+        .extra input[type=text] {
+            flex-basis: 150px;
+            font-size: 12px
+        }
+
+        .drag {
+            cursor: grab;
+            touch-action: none;
+            padding: 8px 10px
+        }
+
+        .row.moving {
+            opacity: .6
+        }
+
+        .profiles {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px
+        }
+
+        .profiles>* {
+            flex: 1 1 130px
+        }
+
+        .profiles button {
+            flex: 0 0 auto
+        }
+
+        .row.off input.main {
             opacity: .45;
             text-decoration: line-through
         }
@@ -305,6 +342,15 @@
         </header>
         <main>
             <section class="box">
+                <div>
+                    <h2>Profiles</h2>
+                    <div class="profiles">
+                        <select id="profile" aria-label="Saved profile"></select>
+                        <input type="text" id="profileName" aria-label="Profile name" placeholder="Name, e.g. College">
+                        <button type="button" id="saveProfile">Save</button>
+                        <button type="button" id="deleteProfile">Delete</button>
+                    </div>
+                </div>
                 <div class="pair">
                     <div><label class="title" for="browser">Browser</label>
                         <select id="browser">
@@ -376,7 +422,7 @@
             cmd: { el: $("cmdList"), add: $("addCommand"), empty: $("cmdEmpty"), hint: "Enter a terminal command", name: "command" },
             url: { el: $("urlList"), add: $("addUrl"), empty: $("urlEmpty"), hint: "https://example.com", name: "destination" }
         };
-        const fields = l => [...l.el.querySelectorAll("input[type=text]")];
+        const fields = l => [...l.el.querySelectorAll("input.main")];
         const blank = l => fields(l).find(f => !f.value.trim());
 
         function refresh(l) {
@@ -385,25 +431,38 @@
             l.add.title = l.add.disabled ? `Fill in the empty ${l.name} first` : "";
         }
 
-        function addRow(type, value = "", enabled = true) {
+        function addRow(type, value = "", enabled = true, name = "", folder = "") {
             const l = lists[type], row = document.createElement("div");
             row.className = "row" + (enabled ? "" : " off");
-            row.innerHTML = (type === "cmd" ? '<input type="checkbox" aria-label="Enable command">' : "") +
-                `<input type="text" spellcheck="false" autocomplete="off" aria-label="${l.name}" placeholder="${l.hint}">` +
-                `<button type="button" class="del" aria-label="Remove ${l.name}">✕</button>`;
-            row.querySelector("input[type=text]").value = value;
-            if (type === "cmd") row.firstChild.checked = enabled;
+            row.innerHTML = `<button type="button" class="drag" title="Drag, or use arrow keys" aria-label="Move ${l.name}">⠿</button>` +
+                `<input type="checkbox" aria-label="Enable ${l.name}">` +
+                `<input type="text" class="main" spellcheck="false" autocomplete="off" aria-label="${l.name}" placeholder="${l.hint}">` +
+                `<button type="button" class="del" aria-label="Remove ${l.name}">✕</button>` +
+                (type === "cmd" ? '<div class="extra"><input type="text" class="name" aria-label="Window name" placeholder="Window name (optional)">' +
+                    '<input type="text" class="folder" spellcheck="false" aria-label="Working folder" placeholder="📁 Folder path (optional)"></div>' : "");
+            row.querySelector(".main").value = value;
+            row.querySelector("input[type=checkbox]").checked = enabled;
+            if (type === "cmd") {
+                row.querySelector(".name").value = name;
+                row.querySelector(".folder").value = folder;
+            }
             l.el.appendChild(row);
             refresh(l);
             return row;
         }
 
-        const getUrls = () => fields(lists.url).map(f => f.value.trim()).filter(Boolean);
-        const getCommands = () => [...lists.cmd.el.children].map(r => ({
-            command: r.querySelector("input[type=text]").value,
+        const getUrlRows = () => [...lists.url.el.children].map(r => ({
+            url: r.querySelector(".main").value,
             enabled: r.querySelector("input[type=checkbox]").checked
         }));
-        const activeCommands = () => getCommands().filter(c => c.enabled).map(c => c.command.trim()).filter(Boolean);
+        const getUrls = () => getUrlRows().filter(u => u.enabled).map(u => u.url.trim()).filter(Boolean);
+        const getCommands = () => [...lists.cmd.el.children].map(r => ({
+            command: r.querySelector(".main").value,
+            name: r.querySelector(".name").value,
+            folder: r.querySelector(".folder").value,
+            enabled: r.querySelector("input[type=checkbox]").checked
+        }));
+        const activeCommands = () => getCommands().filter(c => c.enabled && c.command.trim());
 
         function sanitize(raw) {
             const d = defaults();
@@ -417,9 +476,12 @@
                 commands: Array.isArray(raw.commands)
                     ? raw.commands.map(i => typeof i === "string" ? { command: i, enabled: true } : i)
                         .filter(i => i && typeof i.command === "string")
-                        .map(i => ({ command: i.command, enabled: i.enabled !== false }))
+                        .map(i => ({
+                            command: i.command, enabled: i.enabled !== false,
+                            name: typeof i.name === "string" ? i.name : "", folder: typeof i.folder === "string" ? i.folder : ""
+                        }))
                     : d.commands,
-                urls: Array.isArray(raw.urls) ? raw.urls.filter(u => typeof u === "string") : d.urls
+                urls: Array.isArray(raw.urls) ? raw.urls.filter(u => typeof u === "string" || typeof u?.url === "string") : d.urls
             };
         }
 
@@ -429,8 +491,8 @@
             $("mode").value = c.mode;
             $("newWindow").checked = c.newWindow;
             Object.values(lists).forEach(l => { l.el.replaceChildren(); refresh(l); });
-            c.urls.forEach(u => addRow("url", u));
-            c.commands.forEach(i => addRow("cmd", i.command, i.enabled));
+            c.urls.forEach(u => addRow("url", u.url ?? u, u.enabled !== false));
+            c.commands.forEach(i => addRow("cmd", i.command, i.enabled, i.name, i.folder));
             generate();
         }
 
@@ -460,7 +522,12 @@
 
         function launchParts(bat) {
             const esc = v => bat ? v.replace(/%/g, "%%") : v;
-            const parts = activeCommands().map((c, i) => `start "CMD ${i + 1}" cmd /k ${quoteCommand(c, bat)}`);
+            const parts = activeCommands().map((c, i) => {
+                const title = c.name.replace(/["%!]/g, "").trim() || `CMD ${i + 1}`;
+                const folder = c.folder.replace(/"/g, "").trim();
+                const dir = folder ? ` /d "${esc(folder)}"` : "";
+                return `start "${title}"${dir} cmd /k ${quoteCommand(c.command.trim(), bat)}`;
+            });
             const urls = getUrls();
             if (urls.length) {
                 const args = [$("mode").value, $("newWindow").checked ? "--new-window" : "",
@@ -478,14 +545,16 @@
             return "";
         }
 
+        const currentConfig = () => ({
+            browser: $("browser").value, path: $("path").value, mode: $("mode").value,
+            newWindow: $("newWindow").checked, commands: getCommands(), urls: getUrlRows()
+        });
+
         function generate() {
-            const urls = getUrls().length, cmds = activeCommands().length, total = lists.url.el.children.length;
-            $("urlCount").textContent = `${total} target${total === 1 ? "" : "s"}`;
+            const urls = getUrls().length, cmds = activeCommands().length;
+            $("urlCount").textContent = `${urls} enabled`;
             $("cmdCount").textContent = `${cmds} enabled`;
-            store.set(KEY, JSON.stringify({
-                browser: $("browser").value, path: $("path").value, mode: $("mode").value,
-                newWindow: $("newWindow").checked, commands: getCommands(), urls: fields(lists.url).map(f => f.value)
-            }));
+            store.set(KEY, JSON.stringify(currentConfig()));
             const error = problem();
             $("output").value = error ? "" : launchParts(false).join(" & ");
             $("state").textContent = error ? "Waiting" : "Ready";
@@ -529,7 +598,7 @@
                 const row = addRow(type);
                 row.classList.add("in");
                 generate();
-                row.querySelector("input[type=text]").focus();
+                row.querySelector(".main").focus();
             };
             l.el.addEventListener("input", e => {
                 if (e.target.type === "checkbox") e.target.parentElement.classList.toggle("off", !e.target.checked);
@@ -548,6 +617,78 @@
                 if (e.key === "Enter" && !e.ctrlKey && e.target.type === "text") l.add.click();
             });
         }
+        // Reorder: drag the handle (mouse or touch) or focus it and use arrow keys
+        for (const l of Object.values(lists)) {
+            l.el.addEventListener("pointerdown", e => {
+                const handle = e.target.closest(".drag");
+                if (!handle || e.button !== 0) return;
+                e.preventDefault();
+                const row = handle.parentElement;
+                row.classList.add("moving");
+                const move = ev => {
+                    const next = [...l.el.children].filter(r => r !== row).find(r => {
+                        const box = r.getBoundingClientRect();
+                        return ev.clientY < box.top + box.height / 2;
+                    });
+                    l.el.insertBefore(row, next || null);
+                };
+                const end = () => {
+                    row.classList.remove("moving");
+                    removeEventListener("pointermove", move);
+                    removeEventListener("pointerup", end);
+                    removeEventListener("pointercancel", end);
+                    generate();
+                };
+                addEventListener("pointermove", move);
+                addEventListener("pointerup", end);
+                addEventListener("pointercancel", end);
+            });
+            l.el.addEventListener("keydown", e => {
+                const handle = e.target.closest(".drag");
+                if (!handle || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+                e.preventDefault();
+                const row = handle.parentElement;
+                if (e.key === "ArrowUp") row.previousElementSibling?.before(row);
+                else row.nextElementSibling?.after(row);
+                handle.focus();
+                generate();
+            });
+        }
+
+        const PROFILES = "commandForge.profiles";
+        let profiles = new Map();
+        try { profiles = new Map(JSON.parse(store.get(PROFILES)) || []); } catch { }
+
+        function showProfiles(selected = "") {
+            $("profile").replaceChildren(new Option("Choose a profile", ""), ...[...profiles.keys()].map(n => new Option(n, n)));
+            $("profile").value = selected;
+            $("profileName").value = selected;
+            $("deleteProfile").disabled = !selected;
+        }
+        $("profile").onchange = () => {
+            const name = $("profile").value;
+            showProfiles(name);
+            if (!name) return;
+            apply(sanitize(profiles.get(name)));
+            $("status").textContent = `Loaded profile: ${name}`;
+        };
+        $("saveProfile").onclick = () => {
+            const name = $("profileName").value.trim();
+            if (!name) return $("profileName").focus();
+            profiles.set(name, currentConfig());
+            store.set(PROFILES, JSON.stringify([...profiles]));
+            showProfiles(name);
+            $("status").textContent = `Saved profile: ${name}`;
+        };
+        $("deleteProfile").onclick = () => {
+            const name = $("profile").value;
+            profiles.delete(name);
+            store.set(PROFILES, JSON.stringify([...profiles]));
+            showProfiles();
+            $("status").textContent = `Deleted profile: ${name}`;
+        };
+        showProfiles();
+
         $("browser").onchange = () => { $("path").value = paths[$("browser").value]; generate(); };
         ["path", "mode", "newWindow"].forEach(id => $(id).addEventListener("input", generate));
         $("generate").onclick = generate;
