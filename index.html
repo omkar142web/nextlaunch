@@ -408,42 +408,227 @@
         .shell[hidden] {
             display: none
         }
-    
-        body.locked .wrap { display: none; }
-        body:not(.locked) #login { display: none; }
-        #login { min-height: 90vh; display: grid; place-items: center; padding: 16px; }
-        #login form { width: min(360px, 100%); padding: 32px 26px; background: var(--card); color: var(--ink);
-            border: 3px solid var(--shadow); border-radius: 18px; box-shadow: 8px 8px 0 var(--shadow); text-align: center; }
-        #login .logo { font: 700 28px monospace; background: var(--term); color: var(--lime); border-radius: 12px; padding: 12px; }
-        #login p { color: var(--muted); margin: 8px 0; }
-        #login h1 { font-size: 2rem; line-height: 1.1; letter-spacing: -.02em; margin: 16px 0 0; }
-        #login .tabs { display: flex; gap: 6px; background: var(--term); padding: 6px; border-radius: 12px; margin-top: 16px; }
-        #login .tabs button { margin: 0; background: transparent; color: var(--muted); box-shadow: none; }
-        #login .tabs button[aria-pressed="true"] { background: var(--violet); color: var(--shadow); }
-        #login input { background: var(--term); color: var(--ink); border: 2px solid var(--shadow); }
-        #login input, #login button { width: 100%; box-sizing: border-box; margin-top: 12px; padding: 12px; font: inherit; border-radius: 10px; }
-        #login button { background: var(--hot); color: #fff; border: 0; font-weight: 700; cursor: pointer; }
-        #login button:disabled { opacity: .6; }
-        #login .logo { display: flex; align-items: center; justify-content: center; gap: 12px; white-space: nowrap; padding: 14px 10px; }
-        #login .logo h1 { margin: 0; font-size: 1.6rem; color: var(--ink); font-family: "Bricolage Grotesque", "Segoe UI", sans-serif; }
-        #login .shell { margin-top: 16px; }
-        #chip { display: inline-flex; align-items: center; gap: 9px; padding: 9px 14px; margin-right: 10px; vertical-align: middle;
-            background: var(--term); color: var(--ink); border: 2px solid var(--shadow); border-radius: 8px; font-weight: 800; }
-        #dot { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; }
-        #chip[data-state="saving"] #dot { background: #ffd23f; }
-        #chip[data-state="error"] #dot { background: #ff4d4d; }
-        #chip[data-state="saving"] #dot { animation: pulse .9s ease-in-out infinite; }
-        @keyframes pulse { 50% { transform: scale(.5); } }
-        #splash { position: fixed; inset: 0; z-index: 50; display: none; background: var(--bg); }
-        body.checking #splash { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; }
-        body.checking #login { display: none; }
-        .boot-card { width: 64px; height: 64px; display: grid; place-items: center; background: var(--term); color: var(--lime);
-            border: 2px solid var(--shadow); border-radius: 10px; box-shadow: 6px 6px 0 var(--hot);
-            font: 700 26px "JetBrains Mono", Consolas, monospace; animation: boot-bob .7s ease-in-out infinite alternate; }
-        .boot-bar { width: 90px; height: 3px; overflow: hidden; background: var(--soft); border-radius: 3px; }
-        .boot-bar::after { content: ""; display: block; width: 40%; height: 100%; background: var(--hot); animation: boot-slide 1s ease-in-out infinite; }
-        @keyframes boot-bob { to { transform: translateY(-8px); } }
-        @keyframes boot-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+        body.locked .wrap {
+            display: none;
+        }
+
+        body:not(.locked) #login {
+            display: none;
+        }
+
+        #login {
+            min-height: 90vh;
+            display: grid;
+            place-items: center;
+            padding: 16px;
+        }
+
+        #login form {
+            width: min(360px, 100%);
+            padding: 32px 26px;
+            background: var(--card);
+            color: var(--ink);
+            border: 3px solid var(--shadow);
+            border-radius: 18px;
+            box-shadow: 8px 8px 0 var(--shadow);
+            text-align: center;
+        }
+
+        #login .logo {
+            font: 700 28px monospace;
+            background: var(--term);
+            color: var(--lime);
+            border-radius: 12px;
+            padding: 12px;
+        }
+
+        #login p {
+            color: var(--muted);
+            margin: 8px 0;
+        }
+
+        #login h1 {
+            font-size: 2rem;
+            line-height: 1.1;
+            letter-spacing: -.02em;
+            margin: 16px 0 0;
+        }
+
+        #login .tabs {
+            display: flex;
+            gap: 6px;
+            background: var(--term);
+            padding: 6px;
+            border-radius: 12px;
+            margin-top: 16px;
+        }
+
+        #login .tabs button {
+            margin: 0;
+            background: transparent;
+            color: var(--muted);
+            box-shadow: none;
+        }
+
+        #login .tabs button[aria-pressed="true"] {
+            background: var(--violet);
+            color: var(--shadow);
+        }
+
+        #login input {
+            background: var(--term);
+            color: var(--ink);
+            border: 2px solid var(--shadow);
+        }
+
+        #login input,
+        #login button {
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 12px;
+            padding: 12px;
+            font: inherit;
+            border-radius: 10px;
+        }
+
+        #login button {
+            background: var(--hot);
+            color: #fff;
+            border: 0;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        #login button:disabled {
+            opacity: .6;
+        }
+
+        #login .logo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            white-space: nowrap;
+            padding: 14px 10px;
+        }
+
+        #login .logo h1 {
+            margin: 0;
+            font-size: 1.6rem;
+            color: var(--ink);
+            font-family: "Bricolage Grotesque", "Segoe UI", sans-serif;
+        }
+
+        #login .shell {
+            margin-top: 16px;
+        }
+
+        #chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            padding: 9px 14px;
+            margin-right: 10px;
+            vertical-align: middle;
+            background: var(--term);
+            color: var(--ink);
+            border: 2px solid var(--shadow);
+            border-radius: 8px;
+            font-weight: 800;
+        }
+
+        #dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #3ddc84;
+        }
+
+        #chip[data-state="saving"] #dot {
+            background: #ffd23f;
+        }
+
+        #chip[data-state="error"] #dot {
+            background: #ff4d4d;
+        }
+
+        #chip[data-state="saving"] #dot {
+            animation: pulse .9s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            50% {
+                transform: scale(.5);
+            }
+        }
+
+        #splash {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            display: none;
+            background: var(--bg);
+        }
+
+        body.checking #splash {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+        }
+
+        body.checking #login {
+            display: none;
+        }
+
+        .boot-card {
+            width: 64px;
+            height: 64px;
+            display: grid;
+            place-items: center;
+            background: var(--card);
+            color: var(--lime);
+            border: 2px solid var(--shadow);
+            border-radius: 10px;
+            box-shadow: 6px 6px 0 var(--shadow);
+            font: 700 26px "JetBrains Mono", Consolas, monospace;
+            animation: boot-bob .7s ease-in-out infinite alternate;
+        }
+
+        .boot-bar {
+            width: 90px;
+            height: 4px;
+            overflow: hidden;
+            background: var(--shadow);
+            border-radius: 3px;
+        }
+
+        .boot-bar::after {
+            content: "";
+            display: block;
+            width: 40%;
+            height: 100%;
+            background: var(--lime);
+            animation: boot-slide 1s ease-in-out infinite;
+        }
+
+        @keyframes boot-bob {
+            to {
+                transform: translateY(-8px);
+            }
+        }
+
+        @keyframes boot-slide {
+            from {
+                transform: translateX(-100%);
+            }
+
+            to {
+                transform: translateX(250%);
+            }
+        }
     </style>
 </head>
 
@@ -459,12 +644,15 @@
     </script>
     <div id="login">
         <form id="loginForm">
-            <div class="logo"><span>&gt;_</span><h1>Command Forge</h1></div>
+            <div class="logo"><span>&gt;_</span>
+                <h1>Command Forge</h1>
+            </div>
             <div class="shell" role="radiogroup" aria-label="Sign in or create account">
                 <input type="radio" name="authmode" id="tabIn" checked><label for="tabIn">Sign in</label>
                 <input type="radio" name="authmode" id="tabNew"><label for="tabNew">Create account</label>
             </div>
-            <input type="text" id="user" placeholder="Username" aria-label="Username" autocomplete="username" required autofocus>
+            <input type="text" id="user" placeholder="Username" aria-label="Username" autocomplete="username" required
+                autofocus>
             <input type="password" id="pass" placeholder="Password" aria-label="Password" required>
             <input type="password" id="pass2" placeholder="Confirm password" aria-label="Confirm password" hidden>
             <button id="loginBtn">Sign in</button>
@@ -477,7 +665,8 @@
                 <h1>Command Forge</h1>
                 <p>Set up your browser, pages and terminals. Launch them all with one command.</p>
             </div>
-            <div><span id="chip" role="status"><span id="dot"></span><span id="who"></span></span> <button type="button" id="logout">Log out</button></div>
+            <div><span id="chip" role="status"><span id="dot"></span><span id="who"></span></span> <button type="button"
+                    id="logout">Log out</button></div>
         </header>
         <main>
             <section class="box">
@@ -1158,8 +1347,10 @@
                     const salt = crypto.randomUUID();
                     // The first account keeps the existing data; later ones start fresh
                     const old = users.length ? {} : all[0] || { profiles: store.get(PROFILES), scratch: store.get(KEY) };
-                    found = { app: "commandForge", user: name, salt, hash: await hash(salt + pass),
-                        profiles: old.profiles || "[]", scratch: old.scratch || JSON.stringify(defaults()) };
+                    found = {
+                        app: "commandForge", user: name, salt, hash: await hash(salt + pass),
+                        profiles: old.profiles || "[]", scratch: old.scratch || JSON.stringify(defaults())
+                    };
                     await write(found);
                 } else if (!found || found.hash !== await hash(found.salt + pass)) {
                     throw new Error("Wrong username or password");
