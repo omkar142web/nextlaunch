@@ -408,16 +408,128 @@
         .shell[hidden] {
             display: none
         }
+
+        body.locked .wrap {
+            display: none;
+        }
+
+        body:not(.locked) #login {
+            display: none;
+        }
+
+        #login {
+            min-height: 90vh;
+            display: grid;
+            place-items: center;
+            padding: 16px;
+        }
+
+        #login form {
+            width: min(360px, 100%);
+            padding: 32px 26px;
+            background: var(--card);
+            color: var(--ink);
+            border: 3px solid var(--shadow);
+            border-radius: 18px;
+            box-shadow: 8px 8px 0 var(--shadow);
+            text-align: center;
+        }
+
+        #login .logo {
+            font: 700 28px monospace;
+            background: var(--term);
+            color: var(--lime);
+            border-radius: 12px;
+            padding: 12px;
+        }
+
+        #login p {
+            color: var(--muted);
+            margin: 8px 0;
+        }
+
+        #login h1 {
+            font-size: 2rem;
+            line-height: 1.1;
+            letter-spacing: -.02em;
+            margin: 16px 0 0;
+        }
+
+        #login .tabs {
+            display: flex;
+            gap: 6px;
+            background: var(--term);
+            padding: 6px;
+            border-radius: 12px;
+            margin-top: 16px;
+        }
+
+        #login .tabs button {
+            margin: 0;
+            background: transparent;
+            color: var(--muted);
+            box-shadow: none;
+        }
+
+        #login .tabs button[aria-pressed="true"] {
+            background: var(--violet);
+            color: var(--shadow);
+        }
+
+        #login input {
+            background: var(--term);
+            color: var(--ink);
+            border: 2px solid var(--shadow);
+        }
+
+        #login input,
+        #login button {
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 12px;
+            padding: 12px;
+            font: inherit;
+            border-radius: 10px;
+        }
+
+        #login button {
+            background: var(--hot);
+            color: #fff;
+            border: 0;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        #login button:disabled {
+            opacity: .6;
+        }
     </style>
 </head>
 
-<body>
+<body class="locked">
+    <div id="login">
+        <form id="loginForm">
+            <div class="logo">&gt;_</div>
+            <h1>Command Forge</h1>
+            <div class="tabs">
+                <button type="button" id="tabIn" aria-pressed="true">Sign in</button>
+                <button type="button" id="tabNew" aria-pressed="false">Create account</button>
+            </div>
+            <input type="text" id="user" placeholder="Username" aria-label="Username" autocomplete="username" required
+                autofocus>
+            <input type="password" id="pass" placeholder="Password" aria-label="Password" required>
+            <input type="password" id="pass2" placeholder="Confirm password" aria-label="Confirm password" hidden>
+            <button id="loginBtn">Sign in</button>
+            <p id="loginMsg" role="alert"></p>
+        </form>
+    </div>
     <div class="wrap">
         <header class="box">
             <div>
                 <h1>Command Forge</h1>
                 <p>Set up your browser, pages and terminals. Launch them all with one command.</p>
             </div>
+            <div><b id="who"></b> <small id="sync"></small> <button type="button" id="logout">Log out</button></div>
         </header>
         <main>
             <section class="box">
@@ -967,6 +1079,116 @@
         });
 
         open(active);
+    </script>
+    <script>
+        // ===== EDIT THESE (testing only: anyone who sees this file can read them) =====
+        const API_URL = "https://script.google.com/macros/s/AKfycbyw6STbBx4Tl7eUjdPKh10ZQ--ASvewgKPJlpCUWot6FqGFH4rb4FXWazAQrC8dI_Wy3w/exec";
+        const SECRET = "PASTE_A_LONG_RANDOM_PASSWORD";
+
+        let ready = false, timer, sent = "", sending = false, me = null, creating = false;
+        const api = async body => {
+            const res = await fetch(API_URL, { method: "POST", body: JSON.stringify({ key: SECRET, ...body }) });
+            const out = await res.json();
+            if (out.error) throw new Error(out.error);
+            return out;
+        };
+        const local = () => JSON.stringify({ ...me, profiles: store.get(PROFILES), scratch: store.get(KEY) });
+        const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+        async function loadAll() {
+            const { data } = await api({ action: "load" });
+            if (!Array.isArray(data) || data.some(r => r?.app !== "commandForge"))
+                throw new Error("The Drive file has other data. Use a separate file containing []");
+            return data;
+        }
+        // Reload first, so other accounts are not overwritten
+        async function write(record) {
+            const others = (await loadAll()).filter(r => r.user && !same(r.user, record.user));
+            await api({ action: "save", data: [...others, record] });
+        }
+        async function hash(text) {
+            const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+            return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
+        }
+
+        async function push() {
+            if (sending) return;
+            sending = true;
+            try {
+                while (local() !== sent) {
+                    const now = local();
+                    $("sync").textContent = "Saving to Drive...";
+                    await write(JSON.parse(now));
+                    sent = now;
+                }
+                $("sync").textContent = "Saved to Drive";
+            } catch (e) {
+                $("sync").textContent = "Drive save failed: " + e.message;
+            }
+            sending = false;
+        }
+
+        const localSet = store.set;
+        store.set = (k, v) => {
+            const ok = localSet(k, v);
+            if (ready && (k === PROFILES || k === KEY)) { clearTimeout(timer); timer = setTimeout(push, 1000); }
+            return ok;
+        };
+
+        function setMode(create) {
+            creating = create;
+            $("tabIn").setAttribute("aria-pressed", !create);
+            $("tabNew").setAttribute("aria-pressed", create);
+            $("pass2").hidden = !create;
+            $("pass2").required = create;
+            $("loginBtn").textContent = create ? "Create account" : "Sign in";
+            $("loginMsg").textContent = "";
+        }
+        $("tabIn").onclick = () => setMode(false);
+        $("tabNew").onclick = () => setMode(true);
+
+        $("loginForm").onsubmit = async e => {
+            e.preventDefault();
+            const name = $("user").value.trim(), pass = $("pass").value;
+            const msg = t => { $("loginMsg").textContent = t; };
+            if (!name) return msg("Enter a username");
+            if (creating && pass.length < 4) return msg("Password needs at least 4 characters");
+            if (creating && pass !== $("pass2").value) return msg("Passwords do not match");
+            $("loginBtn").disabled = true;
+            msg("Please wait...");
+            try {
+                const all = await loadAll();
+                const users = all.filter(r => r.user);
+                let found = users.find(r => same(r.user, name));
+                if (creating) {
+                    if (found) throw new Error("Username already taken");
+                    const salt = crypto.randomUUID();
+                    // The first account keeps the existing data; later ones start fresh
+                    const old = users.length ? {} : all[0] || { profiles: store.get(PROFILES), scratch: store.get(KEY) };
+                    found = {
+                        app: "commandForge", user: name, salt, hash: await hash(salt + pass),
+                        profiles: old.profiles || "[]", scratch: old.scratch || JSON.stringify(defaults())
+                    };
+                    await write(found);
+                } else if (!found || found.hash !== await hash(found.salt + pass)) {
+                    throw new Error("Wrong username or password");
+                }
+                me = { app: found.app, user: found.user, salt: found.salt, hash: found.hash };
+                localSet(PROFILES, found.profiles || "[]");
+                localSet(KEY, found.scratch || JSON.stringify(defaults()));
+                sent = local();
+                loadProfiles();
+                open(active);
+                ready = true;
+                $("who").textContent = found.user;
+                document.body.classList.remove("locked");
+                push();
+            } catch (err) {
+                msg(err.message);
+                $("loginBtn").disabled = false;
+            }
+        };
+        $("logout").onclick = async () => { clearTimeout(timer); await push(); if (local() === sent) location.reload(); };
+        addEventListener("beforeunload", e => { if (ready && local() !== sent) e.preventDefault(); });
     </script>
 </body>
 
